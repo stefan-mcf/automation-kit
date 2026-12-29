@@ -28,6 +28,6 @@ For example, a CRM import can return the correct count while keeping an old phon
 
 [Resource paths](../src/auto_kit/paths.py) locate the workflow files beside the source tree for editable installs and inside the Python package for wheels. The [package configuration](../pyproject.toml) includes the workflow files, registry and guides referenced by the registry. The [Docker image](../Dockerfile) installs the wheel and runs as an unprivileged user.
 
-The [HTTP API](api.md) and [MCP server](mcp.md) share a list of three permitted workflows. They accept only the default sample. [Mock clients](../src/auto_kit/mock_clients.py) provide contact records, calendar responses and other local data.
+The [HTTP API](api.md) and [MCP server](mcp.md) share a list of three permitted workflows. They accept only the default sample. [Mock clients](../src/auto_kit/mock_clients.py) store CRM contacts, look up leads and record Slack alerts. The [calendar workflow](../patterns/calendar-booking/python/main.py) checks recorded events directly.
 
 The [creative workflow](../patterns/product-creative-pack/) prepares prompts and mock asset records for approval. It never submits an image job. The separate [ComfyUI client](../src/auto_kit/comfyui_client.py) requires explicit enablement and an endpoint. Its [tests](../tests/test_comfyui_client.py) replace network calls locally.
