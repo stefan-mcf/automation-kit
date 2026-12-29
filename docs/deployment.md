@@ -18,7 +18,8 @@ Start in the repository root with Python 3.11 or later. This Bash or Zsh example
   pip install ./*.whl
   auto-kit validate-all
   auto-kit mcp-validate
-  auto-kit run patterns/csv-to-crm
+  auto-kit run \
+    patterns/csv-to-crm
 )
 ```
 
@@ -29,12 +30,14 @@ Expect seven valid patterns, six registered capabilities across nine sectors and
 From the repository root, use Docker with Compose v2. Building the [image](../Dockerfile) downloads dependencies. The two subsequent commands disable container networking during validation.
 
 ```bash
-docker compose config --quiet
+docker compose config -q
 docker compose build
 image=automation-kit:local
-docker run --rm --network none \
+docker run --rm \
+  --network none \
   "$image" validate-all
-docker run --rm --network none \
+docker run --rm \
+  --network none \
   "$image" mcp-validate
 ```
 
@@ -48,8 +51,8 @@ base=http://127.0.0.1:8000
 api=$base/patterns
 curl -fsS "$base/health"
 curl -fsS "$api"
-curl -fsS "$api/csv-to-crm/run" \
-  --json '{}'
+curl -fsS --json '{}' \
+  "$api/csv-to-crm/run"
 docker compose down
 ```
 

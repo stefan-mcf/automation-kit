@@ -25,9 +25,10 @@ Each dead letter records the event type, an ID and the reason for rejection. The
 Run these checks in the repository root. The tests cover both rejection paths in the sample, missing fields and repeated deliveries. The [MCP client test](../../tests/test_mcp_transport.py) also runs this workflow through a server process.
 
 ```bash
-pattern=patterns/webhook-router
-auto-kit run "$pattern"
-python -m pytest -q "$pattern"
+name=webhook-router
+p=patterns/$name
+auto-kit run "$p"
+python -m pytest -q "$p"
 ```
 
 [Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_webhook_router.py)

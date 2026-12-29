@@ -18,18 +18,18 @@ In a second terminal, use curl 7.82 or later. This example reads the catalogue a
 base=http://127.0.0.1:8000
 api=$base/patterns
 curl -fsS "$api"
-curl -fsS "$api/csv-to-crm/run" \
-  --json '{}'
+curl -fsS --json '{}' \
+  "$api/csv-to-crm/run"
 ```
 
 The request body is optional. An empty object selects `default`, as does the [explicit fixture name](../examples/api-requests/csv-to-crm-request.json). The [CSV response](../examples/api-responses/csv-to-crm-response.json) contains five mock contacts and one duplicate across six rows. Check `status` and `validation_summary.passed` after HTTP 200. A comparison failure still returns the output and the list of errors.
 
-| Request | Result |
+| Method | Endpoint and result |
 | :--- | :--- |
-| **GET** `/health` | Process status and flags for sample data and live service use. |
-| **GET** `/patterns` | One summary per workflow, including `api_run_enabled`. |
-| **GET** `/patterns/{name}` | Description, node and connection counts, metadata and execution permission. |
-| **POST** `/patterns/{name}/run` | Actual output, comparison result, warnings and errors. |
+| **GET** | `/health` reports process status and flags for sample data and live service use. |
+| **GET** | `/patterns` lists workflows and shows which have `api_run_enabled` set. |
+| **GET** | `/patterns/{name}` returns the description, node and connection counts, metadata and execution permission. |
+| **POST** | `/patterns/{name}/run` returns the output, comparison result, warnings and errors. |
 
 ## Requests the server refuses
 

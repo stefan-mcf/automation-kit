@@ -6,7 +6,8 @@
 
 ```bash
 auto-kit validate-all
-auto-kit run patterns/csv-to-crm
+auto-kit run \
+  patterns/csv-to-crm
 auto-kit mcp-validate
 ```
 

@@ -6,12 +6,12 @@ The [four sample leads](fixtures/input.json) include three companies in a local 
 
 The [lookup](../../src/auto_kit/mock_clients.py) trims whitespace and lowercases the domain before looking for an exact match. It does not infer a parent domain or search by company name. For example, `acmecorp.com` matches the sample record but `sales.acmecorp.com` needs research.
 
-| Domain | Result |
+| Company | Domain and result |
 | :--- | :--- |
-| **acmecorp.com** | Manufacturing, North America |
-| **globex.io** | Software, Europe |
-| **initech.org** | Technology, North America |
-| **unknowncorp.xyz** | No match. Keep the lead for research. |
+| **Acme Corp** | `acmecorp.com` matches manufacturing in North America. |
+| **Globex Inc.** | `globex.io` matches software in Europe. |
+| **Initech** | `initech.org` matches technology in North America. |
+| **Unknown Corp** | No match for `unknowncorp.xyz`. Keep the lead for research. |
 
 ## Returned records
 
@@ -26,9 +26,10 @@ The workflow stops at the returned records. It makes no CRM updates.
 Run the sample and domain tests in the repository root. The expected totals are **three enriched** and **one for research**. FastAPI and MCP expose the same sample.
 
 ```bash
-pattern=patterns/lead-enrichment
-auto-kit run "$pattern"
-python -m pytest -q "$pattern"
+name=lead-enrichment
+p=patterns/$name
+auto-kit run "$p"
+python -m pytest -q "$p"
 ```
 
 [Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_lead_enrichment.py)

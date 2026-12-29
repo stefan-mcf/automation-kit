@@ -19,7 +19,8 @@ After [setup](docs/quickstart.md), run these commands in the repository root.
 
 ```bash
 auto-kit validate-all
-auto-kit run patterns/csv-to-crm
+auto-kit run \
+  patterns/csv-to-crm
 auto-kit mcp-validate
 python -m pytest -q
 python -m ruff check .

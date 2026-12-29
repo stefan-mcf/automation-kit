@@ -12,8 +12,9 @@ In a second terminal, start at the repository root and use curl 7.82 or later.
 cd examples/api-requests
 base=http://127.0.0.1:8000
 api=$base/patterns
-curl -fsS "$api/csv-to-crm/run" \
-  --json @csv-to-crm-request.json
+run=$api/csv-to-crm/run
+curl -fsS "$run" --json \
+  @csv-to-crm-request.json
 ```
 
 The URL selects the pattern. Each request uses its bundled `default` fixture.

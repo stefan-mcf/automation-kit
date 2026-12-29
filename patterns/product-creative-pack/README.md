@@ -26,9 +26,9 @@ Run the command line checks in the repository root. The [MCP transport test](../
 
 ```bash
 name=product-creative-pack
-pattern=patterns/$name
-auto-kit run "$pattern"
-python -m pytest -q "$pattern"
+p=patterns/$name
+auto-kit run "$p"
+python -m pytest -q "$p"
 ```
 
 [Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_product_creative_pack.py)

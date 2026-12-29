@@ -15,7 +15,8 @@ The editable install reads the Python files and workflow data in this checkout. 
 ```bash
 auto-kit list-patterns
 auto-kit validate-all
-auto-kit run patterns/csv-to-crm
+auto-kit run \
+  patterns/csv-to-crm
 auto-kit mcp-validate
 ```
 

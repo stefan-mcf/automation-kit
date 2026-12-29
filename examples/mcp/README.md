@@ -8,23 +8,16 @@ Use the absolute path to `auto-kit` if the client starts outside your virtual en
 
 ```json
 {
-  "mcpServers": {
-    "automation-kit": {
-      "command": "auto-kit",
-      "args": ["mcp-serve"]
-    }
+ "mcpServers": {
+  "automation-kit": {
+   "command": "auto-kit",
+   "args": ["mcp-serve"]
   }
+ }
 }
 ```
 
-Call `run_capability` with these arguments.
-
-```json
-{
-  "capability_id":
-    "pattern.webhook-router.default"
-}
-```
+Call `run_capability` with `capability_id` set to `pattern.webhook-router.default`.
 
 The server selects the default sample and reports `passed`, with three routed events and two dead letters.
 Repeat the call with `fixture_name` set to `other`. The response should report

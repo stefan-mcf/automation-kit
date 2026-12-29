@@ -10,7 +10,7 @@ Run the [transport test](../tests/test_mcp_transport.py) to exercise the Python 
 
 ```bash
 python -m pytest -q \
-  tests/test_mcp_transport.py
+  -k test_mcp_transport
 ```
 
 The test starts each server entry point in a temporary working directory. It puts an incomplete webhook definition there so a server that searches the client’s directory will fail. The client initialises a session, lists tools, reads the catalogue and checks all seven workflows.
@@ -32,8 +32,8 @@ The [six capabilities](../src/auto_kit/registry/capabilities.yaml) are a separat
 | :--- | :--- |
 | **Inspect** | `health`, `list_patterns`, `get_pattern` |
 | **Check files** | `validate_pattern`, `validate_all` |
-| **Find a capability** | `list_sectors`, `list_capabilities`, `get_capability` |
-| **Check registration** | `validate_capability`, `get_evidence_index` |
+| **Look up** | `list_sectors`, `list_capabilities`, `get_capability` |
+| **Verify** | `validate_capability`, `get_evidence_index` |
 | **Run** | `run_pattern`, `run_capability` |
 
 Use `api_run_enabled_only=true` with `list_patterns` or `runnable_only=true` with `list_capabilities` to select the three runnable entries. The [registry loader](../src/auto_kit/capability_registry.py) checks that each named local workflow has a manifest and that each evidence path points to a packaged file.

@@ -23,9 +23,10 @@ When the requested time is free, the workflow returns a proposed event with the 
 Run the command line example and tests in the repository root. The tests cover time zone differences, overlapping slots and free appointments. FastAPI and MCP list this workflow for inspection only.
 
 ```bash
-pattern=patterns/calendar-booking
-auto-kit run "$pattern"
-python -m pytest -q "$pattern"
+name=calendar-booking
+p=patterns/$name
+auto-kit run "$p"
+python -m pytest -q "$p"
 ```
 
 [Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_calendar_booking.py)

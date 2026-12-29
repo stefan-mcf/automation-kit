@@ -25,9 +25,10 @@ The [mock CRM](../../src/auto_kit/mock_clients.py) stores contacts in memory for
 Run these commands at the repository root after installation. The first check compares the full result with the saved JSON. The tests also cover blank addresses, mixed case and updates to an existing contact. FastAPI and MCP can run the same sample.
 
 ```bash
-pattern=patterns/csv-to-crm
-auto-kit run "$pattern"
-python -m pytest -q "$pattern"
+name=csv-to-crm
+p=patterns/$name
+auto-kit run "$p"
+python -m pytest -q "$p"
 ```
 
 [Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_csv_to_crm.py)

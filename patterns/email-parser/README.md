@@ -22,9 +22,10 @@ Repeated uses of one keyword count once. Overlapping terms can count separately.
 Run the sample and rule tests in the repository root. The tests check the threshold and spam priority. This command line workflow assigns labels locally without connecting to a mailbox.
 
 ```bash
-pattern=patterns/email-parser
-auto-kit run "$pattern"
-python -m pytest -q "$pattern"
+name=email-parser
+p=patterns/$name
+auto-kit run "$p"
+python -m pytest -q "$p"
 ```
 
 [Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_email_parser.py)

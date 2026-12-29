@@ -45,7 +45,8 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 auto-kit validate-all
-auto-kit run patterns/csv-to-crm
+auto-kit run \
+  patterns/csv-to-crm
 auto-kit mcp-validate
 ```
 

@@ -24,9 +24,10 @@ A change in severity creates a new pair. A critical warning about the same item 
 Run the command line sample and tests in the repository root. The tests exercise distinct items sharing one key and the next batch accepting a previously suppressed alert.
 
 ```bash
-pattern=patterns/slack-alerts
-auto-kit run "$pattern"
-python -m pytest -q "$pattern"
+name=slack-alerts
+p=patterns/$name
+auto-kit run "$p"
+python -m pytest -q "$p"
 ```
 
 [Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_slack_alerts.py)
