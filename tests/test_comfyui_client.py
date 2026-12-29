@@ -95,7 +95,8 @@ def test_cloud_prompt_request_uses_api_prefix_and_key(monkeypatch: pytest.Monkey
 
     def fake_urlopen(request: Any, timeout: float) -> FakeHTTPResponse:
         captured["url"] = request.full_url
-        captured["api_key"] = request.headers["X-api-key"]
+        captured["api_key"] = request.get_header("X-api-key")
+        assert "X-api-key" not in request.headers  # Keep the key off redirected requests.
         captured["payload"] = json.loads(request.data.decode("utf-8"))
         return FakeHTTPResponse({"prompt_id": "cloud-123"})
 
@@ -112,6 +113,24 @@ def test_cloud_prompt_request_uses_api_prefix_and_key(monkeypatch: pytest.Monkey
     assert captured["url"] == "https://cloud.comfy.org/api/prompt"
     assert captured["api_key"] == "comfyui-test-key"
     assert captured["payload"] == {"prompt": {"2": {"class_type": "CloudNode"}}}
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.test/cloud.comfy.org",
+        "https://cloud.comfy.org.example.test",
+        "http://cloud.comfy.org",
+    ],
+)
+def test_cloud_key_only_attached_to_https_cloud_host(monkeypatch, url):
+    def fake_urlopen(request, timeout):
+        assert request.get_header("X-api-key") is None
+        return FakeHTTPResponse({"prompt_id": "mock"})
+
+    monkeypatch.setattr("auto_kit.comfyui_client.urlopen", fake_urlopen)
+    client = ComfyUIClient(enabled=True, base_url=url, cloud_api_key="test-key")
+    assert client.submit_prompt({}) == {"prompt_id": "mock"}
 
 
 def test_get_history_constructs_local_history_request(monkeypatch: pytest.MonkeyPatch) -> None:

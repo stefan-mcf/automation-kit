@@ -5,7 +5,14 @@ __pycache__/
 .gitignore
 .env
 .env.example
-docs/
+.agent-handoffs/
+.github/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+docs/screenshots/
+output/
 tests/
 .DS_Store
 *.egg-info/

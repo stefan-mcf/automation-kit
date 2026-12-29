@@ -1,60 +1,33 @@
-# Architecture
+# Workflow execution
 
-Automation Kit is a local-first automation pattern library for modeling workflow contracts, deterministic fixtures, Python equivalents, and safe runtime surfaces in one place.
+Automation Kit keeps a description of each workflow beside the Python code that runs it. In the [CRM import](../patterns/csv-to-crm/), the [graph](../patterns/csv-to-crm/workflow.json) identifies the steps. The [Python implementation](../patterns/csv-to-crm/python/main.py) defines precisely how to match email addresses and which record to keep.
 
-## System shape
+![CLI, FastAPI and MCP share a Python runner. The CLI runs all seven workflows and the other two interfaces run three.](screenshots/execution.svg)
 
-```text
-patterns/<name>/
-  workflow.json          low-code-style workflow contract
-  README.md              pattern explanation and fit
-  fixtures/              synthetic inputs and expected outputs
-  python/main.py         deterministic Python equivalent
-  python/test_*.py       pattern-level regression tests
+## Files and validation
 
-src/auto_kit/
-  cli.py                 auto-kit terminal commands
-  pattern_runner.py      discovery, validation, and output comparison
-  workflow_schema.py     Pydantic workflow JSON validation
-  fixtures.py            JSON, JSONL, and CSV fixture helpers
-  mock_clients.py        deterministic third-party-style adapters
-  comfyui_client.py      disabled-by-default ComfyUI boundary
-  api.py                 FastAPI local API
-  mcp_server.py          MCP stdio server
-  capability_registry.py sector/capability registry loading
-  registry/              packaged registry data
-```
+| File | Role |
+| :--- | :--- |
+| `workflow.json` | Names the nodes, their parameters and their connections. |
+| `fixtures/` | Holds the sample CSV or JSON input and the expected JSON output. |
+| `python/main.py` | Defines the `run` function that reads the sample and returns a dictionary. |
+| `python/test_*.py` | Tests decisions and failure cases specific to the workflow. |
+| `README.md` | Describes the example, its limits and how to reproduce it. |
 
-## Why pair low-code JSON with Python
+The [schema](../src/auto_kit/workflow_schema.py) requires unique node names and checks both ends of every connection. The workflow files use Automation Kit’s own format. Running these steps in n8n, Make or Zapier requires a separate implementation.
 
-Low-code tools are strongest when the workflow is easy to inspect, hand off, and adapt inside tools such as n8n, Make, or Zapier. Python is strongest when the workflow needs deterministic tests, data normalization, edge-case handling, or reusable adapters. Automation Kit keeps both views side by side so a reviewer can see the automation decision, not just a script.
+The [validator](../src/auto_kit/pattern_runner.py) checks the expected inventory as well as the directories it finds. A missing definition fails validation even if that workflow disappears from the discovery list. Before execution, the validator checks the CSV header and row widths or the JSON input shape.
 
-## Runtime boundary
+## Output comparison
 
-The default path is fully local and deterministic:
+The runner loads the named Python module, calls `run` with the pattern directory and compares the entire returned dictionary with the expected output. Only run code from trusted directories. The CLI can load a custom Python implementation when given an explicit path.
 
-1. `auto-kit list-patterns` discovers pattern directories.
-2. `auto-kit validate <path>` checks required files and validates `workflow.json`.
-3. `auto-kit run <path>` executes `python/main.py` and compares output with `fixtures/expected_output.json`.
-4. `auto-kit validate-all` checks the full pattern set.
+For example, a CRM import can return the correct count while keeping an old phone number. The [comparison tests](../tests/test_pattern_runner.py) distinguish a valid set of files from a matching result. The [catalogue test](../tests/test_all_patterns.py) runs all seven comparisons.
 
-No command needs real CRM records, Slack channels, inboxes, calendars, product photos, ComfyUI servers, paid APIs, or credentials.
+## Package layout
 
-## ComfyUI isolation
+[Resource paths](../src/auto_kit/paths.py) locate the workflow files beside the source tree for editable installs and inside the Python package for wheels. The [package configuration](../pyproject.toml) includes the workflow files, registry and guides referenced by the registry. The [Docker image](../Dockerfile) installs the wheel and runs as an unprivileged user.
 
-`product-creative-pack` includes a ComfyUI job manifest and prompt pack, but the normal run creates deterministic mock asset records and a human review packet. The shared `auto_kit.comfyui_client.ComfyUIClient` raises before any network call unless `AUTO_KIT_USE_LIVE_SERVICES=true` and `COMFYUI_BASE_URL` are explicitly supplied at runtime.
+The [HTTP API](api.md) and [MCP server](mcp.md) share a list of three permitted workflows. They accept only the default sample. [Mock clients](../src/auto_kit/mock_clients.py) provide contact records, calendar responses and other local data.
 
-This gives reviewers concrete evidence for image-generation workflow design without silently generating assets, spending cloud credits, or publishing unreviewed outputs.
-
-## Verification gates
-
-The repository is considered healthy when these commands pass from a clean checkout:
-
-```bash
-python -m pytest -q
-python -m ruff check .
-python -m mypy src
-PYTHONPATH=src python -m auto_kit.cli validate-all
-docker build -t automation-kit:local .
-docker run --rm automation-kit:local validate-all
-```
+The [creative workflow](../patterns/product-creative-pack/) prepares prompts and mock asset records for approval. It never submits an image job. The separate [ComfyUI client](../src/auto_kit/comfyui_client.py) requires explicit enablement and an endpoint. Its [tests](../tests/test_comfyui_client.py) replace network calls locally.

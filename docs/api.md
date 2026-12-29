@@ -1,88 +1,47 @@
-# Automation Kit Local API
+# Local HTTP API
 
-Automation Kit includes a fixture-safe FastAPI wrapper for inspecting and running supported patterns through local HTTP endpoints.
+[FastAPI](../src/auto_kit/api.py) lists seven workflows. Requests can run the CRM import, lead enrichment and webhook routing on their bundled samples. The server accepts no uploaded contacts or custom event payloads.
 
-## Safety boundary
-
-- Local only by default.
-- Synthetic fixtures only.
-- `fixture_safe` is always `true` for shipped API responses.
-- `live_services_used` is always `false` for shipped API responses.
-- No Shopify, Stripe, HubSpot, GHL, Airtable, Slack, Google, Zapier, Make, n8n, or OpenAI credentials are required.
-
-## Run locally
+After [installation](quickstart.md), start the local server.
 
 ```bash
-PYTHONPATH=src uvicorn auto_kit.api:app --host 127.0.0.1 --port 8000
+python -m auto_kit.api
 ```
 
-OpenAPI docs are available locally at:
+Uvicorn listens on `127.0.0.1:8000`. Open `/docs` for the interactive client or `/openapi.json` for the request and response schemas.
 
-- `http://127.0.0.1:8000/docs`
-- `http://127.0.0.1:8000/openapi.json`
+## Inspect and run a workflow
 
-## Endpoints
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/health` | API health and safety metadata. |
-| `GET` | `/patterns` | List discovered patterns and whether API runs are enabled. |
-| `GET` | `/patterns/{pattern_name}` | Inspect one pattern's workflow metadata. |
-| `POST` | `/patterns/{pattern_name}/run` | Run a supported pattern against local fixtures. |
-
-## Initial API-run patterns
-
-- `webhook-router`
-- `csv-to-crm`
-- `lead-enrichment`
-
-Other patterns are listed for discovery but return a clean `400` response if run through the API before they are enabled.
-
-## Request shape
-
-```json
-{
-  "fixture_name": "default",
-  "input": {
-    "type": "order.created",
-    "order_id": "ORD-123",
-    "amount": 199.0
-  }
-}
-```
-
-The `input` field is accepted for API-shaped local requests. Current shipped pattern implementations still run deterministic repository fixtures so behavior remains reproducible.
-
-## Response shape
-
-```json
-{
-  "pattern_name": "webhook-router",
-  "status": "passed",
-  "output": {},
-  "validation_summary": {
-    "passed": true,
-    "fixture_name": "default",
-    "errors": [],
-    "input_received": true
-  },
-  "warnings": [],
-  "fixture_safe": true,
-  "live_services_used": false
-}
-```
-
-See:
-
-- `examples/api-requests/webhook-router-request.json`
-- `examples/api-requests/csv-to-crm-request.json`
-- `examples/api-responses/webhook-router-response.json`
-- `examples/api-responses/csv-to-crm-response.json`
-
-## Smoke commands
+In a second terminal, use curl 7.82 or later. This example reads the catalogue and runs the [CSV import](../patterns/csv-to-crm/).
 
 ```bash
-curl -fsS http://127.0.0.1:8000/health
-curl -fsS http://127.0.0.1:8000/patterns
-curl -fsS -X POST http://127.0.0.1:8000/patterns/webhook-router/run   -H 'content-type: application/json'   --data @examples/api-requests/webhook-router-request.json
+base=http://127.0.0.1:8000
+api=$base/patterns
+curl -fsS "$api"
+curl -fsS "$api/csv-to-crm/run" \
+  --json '{}'
 ```
+
+The request body is optional. An empty object selects `default`, as does the [explicit fixture name](../examples/api-requests/csv-to-crm-request.json). The [CSV response](../examples/api-responses/csv-to-crm-response.json) contains five mock contacts and one duplicate across six rows. Check `status` and `validation_summary.passed` after HTTP 200. A comparison failure still returns the output and the list of errors.
+
+| Request | Result |
+| :--- | :--- |
+| **GET** `/health` | Process status and flags for sample data and live service use. |
+| **GET** `/patterns` | One summary per workflow, including `api_run_enabled`. |
+| **GET** `/patterns/{name}` | Description, node and connection counts, metadata and execution permission. |
+| **POST** `/patterns/{name}/run` | Actual output, comparison result, warnings and errors. |
+
+## Requests the server refuses
+
+| HTTP | Reason |
+| :--- | :--- |
+| **400** | The workflow exists but only the CLI can run it. |
+| **404** | A valid name refers to an unknown workflow or fixture. |
+| **413** | The streamed body exceeds 64 KiB. |
+| **422** | The name is invalid, the body is malformed or the object contains an unsupported field such as `input`. |
+
+The [API tests](../tests/test_api.py) compare the saved [requests and responses](../examples/api-requests/) with actual runs, check the OpenAPI request schema and exercise the size limit.
+
+## Local integration policy
+
+The [Executor policy](../executor.policy.yaml) describes the local OpenAPI service. It allows reads by default, requires operator approval for writes and expects at least seven patterns. [Policy tests](../tests/test_executor_adoption.py) check the configuration. The API has no built-in authentication or operator approval screen. Keep it on the loopback interface.

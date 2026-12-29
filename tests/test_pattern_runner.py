@@ -1,12 +1,19 @@
 """Tests for pattern runner and fixture loading."""
 
 import json
+import shutil
 
 import pytest
 
 from auto_kit.fixtures import load_csv, load_json, load_json_lines, save_json
 from auto_kit.models import PatternResult
-from auto_kit.pattern_runner import discover_patterns, validate_pattern
+from auto_kit.paths import EXPECTED_PATTERNS, PATTERNS_ROOT
+from auto_kit.pattern_runner import (
+    discover_patterns,
+    run_pattern_module,
+    validate_pattern,
+    validation_paths,
+)
 
 
 class TestFixtures:
@@ -55,7 +62,7 @@ class TestPatternRunner:
         with open(pattern_dir / "workflow.json", "w") as f:
             json.dump({"name": "Test", "nodes": [{"name": "N1", "type": "noOp"}]}, f)
 
-        # Create expected output
+        (pattern_dir / "fixtures/input.json").write_text("{}")
         with open(pattern_dir / "fixtures/expected_output.json", "w") as f:
             json.dump({"result": "ok"}, f)
 
@@ -76,6 +83,63 @@ class TestPatternRunner:
 
     def test_discover_patterns_empty(self, tmp_path):
         assert discover_patterns(tmp_path) == []
+
+    def test_validate_inventory_includes_missing_patterns(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("auto_kit.pattern_runner.PATTERNS_ROOT", tmp_path)
+        (tmp_path / "csv-to-crm").mkdir()
+        (tmp_path / "extra" / "fixtures").mkdir(parents=True)
+        assert discover_patterns() == []
+        assert {p.name for p in validation_paths()} == EXPECTED_PATTERNS | {"extra"}
+        for path in validation_paths():
+            assert "Missing required file: workflow.json" in validate_pattern(path)
+
+    def test_discovery_from_unrelated_directory(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        assert {p.name for p in discover_patterns()} == EXPECTED_PATTERNS
+        assert discover_patterns() == validation_paths()
+
+    @pytest.mark.parametrize(
+        ("name", "file", "content"),
+        [
+            ("csv-to-crm", "fixtures/input.csv", None),
+            ("csv-to-crm", "fixtures/input.csv", "name\nAlice\n"),
+            ("csv-to-crm", "fixtures/input.csv", "name,email\nAlice\n"),
+            ("email-parser", "fixtures/input.json", None),
+            ("email-parser", "fixtures/input.json", "["),
+            ("email-parser", "fixtures/input.json", "{}"),
+            ("email-parser", "fixtures/input.json", "[null]"),
+            ("calendar-booking", "fixtures/input.json", "[]"),
+            ("webhook-router", "fixtures/expected_output.json", "invalid"),
+            ("webhook-router", "fixtures/expected_output.json", "[]"),
+            ("webhook-router", "workflow.json", '{"name":"Empty"}'),
+        ],
+    )
+    def test_invalid_fixture_or_manifest(self, tmp_path, name, file, content):
+        path = shutil.copytree(PATTERNS_ROOT / name, tmp_path / name)
+        if content is None:
+            (path / file).unlink()
+        else:
+            (path / file).write_text(content)
+        assert any(file in issue for issue in validate_pattern(path))
+        result = run_pattern_module(path)
+        assert not result.passed
+        assert any(file in error for error in result.errors)
+
+    def test_unknown_fixture_rejected_before_import(self, tmp_path):
+        path = shutil.copytree(PATTERNS_ROOT / "csv-to-crm", tmp_path / "csv-to-crm")
+        (path / "python/main.py").write_text("raise AssertionError('unexpected import')")
+        result = run_pattern_module(path, "alternative")
+        assert not result.passed
+        assert result.errors == ["Unknown fixture: alternative"]
+
+    def test_output_comparison_requires_execution(self, tmp_path):
+        path = shutil.copytree(PATTERNS_ROOT / "csv-to-crm", tmp_path / "csv-to-crm")
+        (path / "fixtures/expected_output.json").write_text('{"total": 0}')
+        assert validate_pattern(path) == []
+        result = run_pattern_module(path)
+        assert not result.passed
+        assert result.errors == ["Output mismatch"]
+        assert result.actual_output["total"] == 6
 
     def test_pattern_result_summary(self):
         r = PatternResult(pattern_name="csv", fixture_name="default", passed=True)

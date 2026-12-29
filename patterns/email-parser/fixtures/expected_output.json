@@ -26,14 +26,14 @@
       "intent": "spam",
       "confidence": 1.0,
       "queue": "spam",
-      "summary": "Routed to spam: unsolicited advertisement detected \u2014 \"Viagra for sale\""
+      "summary": "Spam keyword matched in \"Viagra for sale\" or its message body."
     },
     {
       "id": "email_005",
       "intent": "unknown",
       "confidence": 0.0,
       "queue": "human_review",
-      "summary": "Routed to human_review: low confidence (no actionable keywords detected) \u2014 \"Hey there\""
+      "summary": "Human review required for \"Hey there\" because the score is below threshold."
     }
   ]
 }

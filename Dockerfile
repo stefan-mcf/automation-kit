@@ -17,12 +17,11 @@ FROM python:3.11-slim AS runtime
 
 WORKDIR /app
 
+ENV AUTO_KIT_USE_LIVE_SERVICES=false
+
 # Copy wheel from builder
 COPY --from=builder /build/dist/*.whl /tmp/
 RUN pip install --no-cache-dir /tmp/*.whl && rm /tmp/*.whl
-
-# Copy patterns (loaded at runtime by auto-kit CLI)
-COPY patterns/ /app/patterns/
 
 # Non-root user
 RUN useradd -m automationkit

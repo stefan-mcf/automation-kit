@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -76,7 +76,11 @@ class ComfyUIClient:
     @property
     def is_cloud(self) -> bool:
         """Whether this client targets Comfy Cloud rather than local ComfyUI."""
-        return "cloud.comfy.org" in self.base_url.lower()
+        base = urlsplit(self.base_url)
+        return base.scheme == "https" and base.netloc.lower() in {
+            "cloud.comfy.org",
+            "cloud.comfy.org:443",
+        }
 
     def submit_prompt(
         self,
@@ -128,12 +132,6 @@ class ComfyUIClient:
             relative = "api/" + relative
         return urljoin(base, relative)
 
-    def _headers(self) -> dict[str, str]:
-        headers = {"Content-Type": "application/json"}
-        if self.is_cloud and self.cloud_api_key:
-            headers["X-API-Key"] = self.cloud_api_key
-        return headers
-
     def _request_json(
         self,
         method: str,
@@ -159,9 +157,11 @@ class ComfyUIClient:
         request = Request(
             self._url(path),
             data=body,
-            headers=self._headers(),
+            headers={"Content-Type": "application/json"},
             method=method,
         )
+        if self.is_cloud and self.cloud_api_key:
+            request.add_unredirected_header("X-API-Key", self.cloud_api_key)
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 data = response.read()

@@ -1,4 +1,4 @@
-"""Pattern 3: Lead Enrichment — enrich raw leads against MockLeadDatabase."""
+"""Match company domains against a local sample database."""
 
 from __future__ import annotations
 

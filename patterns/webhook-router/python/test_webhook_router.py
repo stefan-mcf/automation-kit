@@ -69,8 +69,8 @@ class TestWebhookRouter:
         assert missing["handled"] is False
         assert missing["reason"] == "missing_event_type"
 
-    def test_no_crashes_on_missing_optional_fields(self):
-        """Router should not crash on payloads with missing optional non-required fields."""
+    def test_missing_required_and_extra_fields(self):
+        """Reject a missing amount and accept unrelated fields."""
         mod = _load_main_module()
         router = mod.WebhookRouter()
 
@@ -78,7 +78,8 @@ class TestWebhookRouter:
         partial_order = {"type": "order.created", "order_id": "ORD-999"}
         result = router.route(partial_order)
         assert result["handled"] is False
-        assert "missing_required_fields" in result["reason"]
+        assert result["reason"] == "missing_required_fields: amount"
+        assert "order_id" not in result
 
         # Payload with extra unknown fields — should not crash
         extra_fields = {
@@ -90,6 +91,14 @@ class TestWebhookRouter:
         }
         result2 = router.route(extra_fields)
         assert result2["handled"] is True
+
+    def test_repeated_events_are_processed_independently(self):
+        router = _load_main_module().WebhookRouter()
+        payload = {"type": "order.created", "order_id": "ORD-123", "amount": 0}
+        first = router.route(payload)
+        second = router.route(payload)
+        assert first["handled"] and second["handled"]
+        assert len(router.summary()["routed_events"]) == 2
 
     def test_support_ticket_routes_to_support_handler(self):
         """ticket.created events should route to support_handler."""

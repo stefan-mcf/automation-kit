@@ -6,40 +6,40 @@ sectors:
 
   - sector_id: api-webhook
     label: API/Webhook Integration
-    status: planned
-    description: Thin spoke around API/webhook bridge case studies.
+    status: reference
+    description: Webhook validation, field mapping and duplicate delivery handling.
 
   - sector_id: automation-debugging
     label: Automation Debugging
-    status: planned
-    description: Broken workflow diagnosis, replay, and repair evidence.
+    status: reference
+    description: Workflow diagnosis, event replay and repair reports.
 
   - sector_id: data-platform
     label: Data Platform Ops
-    status: planned
-    description: Sheets/Airtable/CRM cleanup, sync, and reporting.
+    status: reference
+    description: Spreadsheet validation and Airtable upsert previews.
 
   - sector_id: marketing
-    label: Marketing Factory
-    status: planned
+    label: Marketing
+    status: unassigned
     description: Lead capture, enrichment, CRM routing, campaign approval, and reporting.
 
   - sector_id: content
-    label: Content Factory
-    status: planned
+    label: Content
+    status: unassigned
     description: Brief intake, research, draft pipelines, review queues, and publishing handoff.
 
   - sector_id: ecommerce
-    label: Ecommerce Factory
-    status: planned
+    label: Ecommerce
+    status: unassigned
     description: Shopify-style events, product/customer/order operations, CRO reports, and store alerts.
 
   - sector_id: finance-docs
-    label: Finance/Document Factory
-    status: planned
+    label: Finance and documents
+    status: unassigned
     description: Document intake, extraction, validation, approval routing, and exports.
 
   - sector_id: research-data
-    label: Research/Data Factory
-    status: planned
+    label: Research and data
+    status: unassigned
     description: Ingestion, classification, monitoring, scoring, and recurring reports.

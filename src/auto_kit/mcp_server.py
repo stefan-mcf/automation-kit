@@ -1,4 +1,4 @@
-"""MCP server and handler functions for Automation Kit factory controls."""
+"""Inspect and run local Automation Kit patterns over MCP."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any
 
 from auto_kit.api import SUPPORTED_API_RUN_PATTERNS, _pattern_summary
 from auto_kit.capability_registry import CapabilityRegistry, validate_safe_id
-from auto_kit.pattern_runner import discover_patterns, run_pattern_module
+from auto_kit.pattern_runner import discover_patterns, run_pattern_module, validation_paths
 from auto_kit.pattern_runner import validate_pattern as validate_path
 
 try:  # pragma: no cover - import availability is environment-specific.
@@ -92,11 +92,13 @@ async def validate_pattern(pattern_name: str) -> dict[str, Any]:
 
 
 async def run_pattern(pattern_name: str, fixture_name: str = "default") -> dict[str, Any]:
-    """Run a fixture-safe pattern proof."""
+    """Run a supported pattern with its default fixture."""
 
     try:
         path = _safe_pattern_path(pattern_name)
         validate_safe_id(fixture_name)
+        if fixture_name != "default":
+            raise ValueError(f"Unknown fixture: {fixture_name}")
     except (KeyError, ValueError) as exc:
         return {
             "pattern_name": pattern_name,
@@ -125,12 +127,12 @@ async def run_pattern(pattern_name: str, fixture_name: str = "default") -> dict[
 
 
 async def validate_all() -> dict[str, Any]:
-    """Validate all discoverable patterns."""
+    """Validate the complete catalogue, including any missing patterns."""
 
     results = []
     passed = 0
     failed = 0
-    for path in discover_patterns():
+    for path in validation_paths():
         issues = validate_path(path)
         ok = not issues
         passed += int(ok)
@@ -140,7 +142,7 @@ async def validate_all() -> dict[str, Any]:
 
 
 async def list_sectors(include_capabilities: bool = True) -> dict[str, Any]:
-    """Discover registered factory sectors."""
+    """List sectors and their registered capabilities."""
 
     registry = _registry()
     sectors = []
@@ -159,7 +161,7 @@ async def list_capabilities(
     sector_id: str | None = None,
     runnable_only: bool = False,
 ) -> dict[str, Any]:
-    """Discover callable or inspectable factory capabilities."""
+    """List local patterns and references to companion projects."""
 
     try:
         capabilities = _registry().list_capabilities(
@@ -210,10 +212,11 @@ async def validate_capability(capability_id: str) -> dict[str, Any]:
 
 
 async def run_capability(capability_id: str, fixture_name: str = "default") -> dict[str, Any]:
-    """Run a fixture-safe capability when supported."""
+    """Run a registered local pattern with its default fixture."""
 
     try:
-        capability = _registry().get_capability(capability_id)
+        registry = _registry()
+        capability = registry.get_capability(capability_id)
     except (KeyError, ValueError) as exc:
         return {
             "capability_id": capability_id,
@@ -226,7 +229,7 @@ async def run_capability(capability_id: str, fixture_name: str = "default") -> d
         return {
             "capability_id": capability.capability_id,
             "status": "not_runnable",
-            "errors": ["Capability is registered for discovery/evidence but is not runnable yet"],
+            "errors": ["Companion projects are available for discovery only"],
             **_base_metadata(),
         }
     if capability.kind != "pattern":
@@ -236,7 +239,7 @@ async def run_capability(capability_id: str, fixture_name: str = "default") -> d
             "errors": [f"Runnable kind is not supported yet: {capability.kind}"],
             **_base_metadata(),
         }
-    pattern_name = capability.implementation_path(_registry().repo_root).name
+    pattern_name = capability.implementation_path(registry.repo_root).name
     result = await run_pattern(pattern_name=pattern_name, fixture_name=fixture_name)
     return {"capability_id": capability.capability_id, **result}
 
@@ -245,7 +248,7 @@ async def get_evidence_index(
     sector_id: str | None = None,
     capability_id: str | None = None,
 ) -> dict[str, Any]:
-    """Return proof/evidence docs and output pointers for sectors or capabilities."""
+    """List the documentation files for a sector or capability."""
 
     registry = _registry()
     evidence: list[dict[str, Any]] = []

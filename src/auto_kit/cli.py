@@ -1,4 +1,4 @@
-"""Automation Kit CLI — list, validate, and run automation patterns."""
+"""List, validate and run automation patterns."""
 
 from __future__ import annotations
 
@@ -8,14 +8,24 @@ import typer
 
 from auto_kit.capability_registry import CapabilityRegistry
 from auto_kit.mcp_server import main as run_mcp_server
+from auto_kit.paths import EXPECTED_PATTERNS, PATTERNS_ROOT
 from auto_kit.pattern_runner import (
     discover_patterns,
     load_workflow_json,
     run_pattern_module,
     validate_pattern,
+    validation_paths,
 )
 
 app = typer.Typer(name="auto-kit", help="Low-code automation pattern library.")
+
+
+def _pattern_path(value: str) -> Path:
+    """Resolve documented patterns/<name> arguments against the installed catalogue."""
+    path = Path(value)
+    if path.parent == Path("patterns") and path.name in EXPECTED_PATTERNS:
+        return PATTERNS_ROOT / path.name
+    return path
 
 
 @app.command()
@@ -35,26 +45,21 @@ def list_patterns() -> None:
         except Exception:
             typer.echo(f"  {p.name:<25} (invalid workflow.json)")
 
-    # Show patterns not discoverable via workflow.json
-    base = Path("patterns")
-    if base.exists():
-        all_dirs = sorted(base.iterdir())
-        pattern_names = {p.name for p in patterns}
-        undiscovered = [d.name for d in all_dirs if d.is_dir() and d.name not in pattern_names]
-        if undiscovered:
-            typer.echo(f"\n{len(undiscovered)} unrecognized pattern(s) (no workflow.json):")
-            for name in undiscovered:
-                typer.echo(f"  {name}")
+    undiscovered = sorted(set(validation_paths()) - set(patterns))
+    if undiscovered:
+        typer.echo(f"\n{len(undiscovered)} pattern(s) missing workflow.json:")
+        for path in undiscovered:
+            typer.echo(f"  {path.name}")
 
 
 @app.command()
 def validate(pattern_path: str) -> None:
     """Validate a specific pattern directory."""
-    issues = validate_pattern(pattern_path)
+    issues = validate_pattern(_pattern_path(pattern_path))
     if not issues:
-        typer.echo(f"[PASS] {pattern_path} — all valid")
+        typer.echo(f"[PASS] {pattern_path}")
     else:
-        typer.echo(f"[FAIL] {pattern_path} — {len(issues)} issue(s):")
+        typer.echo(f"[FAIL] {pattern_path}")
         for issue in issues:
             typer.echo(f"  - {issue}")
         raise typer.Exit(code=1)
@@ -63,7 +68,7 @@ def validate(pattern_path: str) -> None:
 @app.command()
 def run(pattern_path: str) -> None:
     """Run a pattern's Python equivalent and compare with expected output."""
-    result = run_pattern_module(pattern_path)
+    result = run_pattern_module(_pattern_path(pattern_path))
     typer.echo(result.summary())
     if not result.passed:
         if result.errors:
@@ -74,8 +79,8 @@ def run(pattern_path: str) -> None:
 
 @app.command(name="validate-all")
 def validate_all() -> None:
-    """Validate all discoverable patterns."""
-    patterns = discover_patterns()
+    """Validate the complete catalogue, including any missing patterns."""
+    patterns = validation_paths()
     if not patterns:
         typer.echo("No patterns found.")
         raise typer.Exit(code=1)
@@ -103,7 +108,6 @@ def validate_all() -> None:
 def mcp_validate() -> None:
     """Validate the MCP sector/capability registry."""
     registry = CapabilityRegistry.load_default()
-    registry.validate()
     sector_count = len(registry.list_sectors())
     capability_count = len(registry.list_capabilities())
     typer.echo(

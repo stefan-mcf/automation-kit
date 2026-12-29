@@ -1,4 +1,4 @@
-"""Registry for Automation Kit factory sectors and callable capabilities."""
+"""Registry of local patterns and companion project references."""
 
 from __future__ import annotations
 
@@ -9,11 +9,10 @@ from typing import Any
 
 import yaml
 
+from auto_kit.paths import PACKAGE_ROOT, RESOURCE_ROOT
+
 SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
-REPO_ROOT = Path(__file__).resolve().parents[2]
-PACKAGE_REGISTRY_ROOT = Path(__file__).resolve().parent / "registry"
-REPO_REGISTRY_ROOT = REPO_ROOT / "registry"
-REGISTRY_ROOT = PACKAGE_REGISTRY_ROOT if PACKAGE_REGISTRY_ROOT.exists() else REPO_REGISTRY_ROOT
+REGISTRY_ROOT = PACKAGE_ROOT / "registry"
 
 
 class RegistryValidationError(ValueError):
@@ -32,7 +31,7 @@ def validate_safe_id(value: str) -> str:
 
 @dataclass(frozen=True)
 class Sector:
-    """Factory/business grouping used for routing and packaging."""
+    """Group of related capabilities."""
 
     sector_id: str
     label: str
@@ -45,7 +44,7 @@ class Sector:
         return cls(
             sector_id=sector_id,
             label=str(data.get("label", sector_id)),
-            status=str(data.get("status", "planned")),
+            status=str(data.get("status", "unassigned")),
             description=str(data.get("description", "")),
         )
 
@@ -60,7 +59,7 @@ class Sector:
 
 @dataclass(frozen=True)
 class Capability:
-    """Callable or inspectable factory unit backed by a pattern or spoke."""
+    """A runnable pattern or a reference to an external project."""
 
     capability_id: str
     sector_id: str
@@ -101,7 +100,9 @@ class Capability:
             "evidence": list(self.evidence),
         }
 
-    def implementation_path(self, repo_root: Path = REPO_ROOT) -> Path:
+    def implementation_path(self, repo_root: Path = RESOURCE_ROOT) -> Path:
+        if self.kind != "pattern":
+            raise ValueError(f"{self.capability_id} has no local implementation")
         return (repo_root / self.implementation).resolve()
 
 
@@ -128,7 +129,7 @@ class CapabilityRegistry:
     def from_paths(cls, sectors_path: Path, capabilities_path: Path) -> "CapabilityRegistry":
         sectors_yaml = _read_yaml(sectors_path)
         capabilities_yaml = _read_yaml(capabilities_path)
-        registry = cls(REPO_ROOT, sectors_yaml, capabilities_yaml)
+        registry = cls(RESOURCE_ROOT, sectors_yaml, capabilities_yaml)
         registry.validate()
         return registry
 
@@ -182,14 +183,20 @@ class CapabilityRegistry:
             if capability.kind == "pattern":
                 path = capability.implementation_path(self.repo_root)
                 patterns_root = (self.repo_root / "patterns").resolve()
-                if patterns_root not in path.parents:
+                if path.parent != patterns_root:
                     raise RegistryValidationError(
                         "pattern capability "
                         f"{capability.capability_id} resolves outside patterns root"
                     )
-                if not (path / "workflow.json").exists():
+                if not (path / "workflow.json").is_file():
                     raise RegistryValidationError(
                         f"pattern capability {capability.capability_id} missing workflow.json"
+                    )
+            for entry in capability.evidence:
+                evidence = (self.repo_root / entry).resolve()
+                if self.repo_root.resolve() not in evidence.parents or not evidence.is_file():
+                    raise RegistryValidationError(
+                        f"capability {capability.capability_id} has invalid evidence: {entry}"
                     )
             if capability.live_services_used and capability.runnable:
                 raise RegistryValidationError(

@@ -38,6 +38,24 @@ def test_workflow_from_dict():
 def test_workflow_requires_at_least_one_node():
     with pytest.raises(ValidationError):
         WorkflowJSON(name="Empty", nodes=[])
+    with pytest.raises(ValidationError):
+        WorkflowJSON.model_validate({"name": "No nodes"})
+
+
+@pytest.mark.parametrize(("source", "target"), [("A", "Missing"), ("Missing", "A")])
+def test_connection_requires_known_endpoints(source, target):
+    with pytest.raises(ValidationError, match="Missing"):
+        WorkflowJSON(
+            name="Dangling reference",
+            nodes=[WorkflowNode(name="A", type="noOp")],
+            connections=[WorkflowConnection(source=source, target=target)],
+        )
+
+
+def test_node_names_must_be_unique():
+    node = WorkflowNode(name="A", type="noOp")
+    with pytest.raises(ValidationError, match="unique"):
+        WorkflowJSON(name="Ambiguous", nodes=[node, node])
 
 
 def test_workflow_node_requires_name_and_type():
@@ -48,13 +66,13 @@ def test_workflow_node_requires_name_and_type():
 def test_serialize_roundtrip():
     wf = WorkflowJSON(
         name="Roundtrip",
-        nodes=[WorkflowNode(name="A", type="noOp")],
+        nodes=[WorkflowNode(name="A", type="noOp"), WorkflowNode(name="B", type="noOp")],
         connections=[WorkflowConnection(source="A", target="B")],
     )
     data = json.loads(wf.model_dump_json())
     restored = WorkflowJSON(**data)
     assert restored.name == "Roundtrip"
-    assert len(restored.nodes) == 1
+    assert restored == wf
 
 
 def test_pattern_workflow_json(tmp_path):

@@ -1,27 +1,15 @@
-# Case Study: API Webhook Bridge
+# API Webhook Bridge
 
-[`api-webhook-bridge`](https://github.com/stefan-mcf/api-webhook-bridge) is a public companion case study built on Automation Kit. It applies the reusable webhook-routing and fixture-safety patterns to a concrete FastAPI bridge with mapped outputs, idempotency, audit logs, dead-letter handling, OpenAPI docs, sandbox responses, and screenshots.
+[API Webhook Bridge](https://github.com/stefan-mcf/api-webhook-bridge) accepts synthetic webhook events through FastAPI. It validates source fields, maps them into destination records and records the outcome of each delivery attempt.
 
-## Engineering controls
+| Example | Result to inspect |
+| :--- | :--- |
+| **Contact** | The mapped fields for an Airtable upsert. |
+| **Order** | The operations alert and the corresponding record changes. |
+| **Payment** | The audit entry and the response to a repeated delivery. |
 
-- HubSpot-like contact -> Airtable-style upsert.
-- Shopify-like order -> Slack-style ops alert plus CRM note.
-- Stripe-like payment -> payment audit record plus Slack-style notification with duplicate delivery proof.
-- Visible source-to-destination mapping configs.
-- FastAPI/OpenAPI inspection surface.
-- JSONL audit/dead-letter proof.
-- Public-safe screenshot and sandbox evidence package.
+The [Bridge dependency declaration](https://github.com/stefan-mcf/api-webhook-bridge/blob/b6490353ab046fafa06cb7bf7af5ccfc201085ac/pyproject.toml#L12) pins Automation Kit to [commit b4b1df2](https://github.com/stefan-mcf/automation-kit/commit/b4b1df2730bc928b8c9ee96f716b706b41856cf1). It uses that revision for contract loading and mock clients. Changes on the Kit’s main branch reach this installation only when the dependency is updated.
 
-## Automation Kit relationship
+The [Kit router](../../patterns/webhook-router/) tests handler selection. The Bridge owns the mappings, duplicate handling and audit records. The sample payment event represents a notification about a payment. Running it moves no money.
 
-Automation Kit remains the reusable core: pattern contracts, fixture discipline, mock-first boundaries, and verification standards. `api-webhook-bridge` stays as the thin applied spoke: it uses those standards to show one specific API/webhook workflow end to end without turning into a second framework.
-
-## Public boundary
-
-The case study is fixture-safe and synthetic. It does not require live external-service credentials, cloud resources, payment operations, real customer records, or external delivery side effects.
-
-## Links
-
-- Public repository: <https://github.com/stefan-mcf/api-webhook-bridge>
-- Case-study docs in that repository: <https://github.com/stefan-mcf/api-webhook-bridge/tree/main/docs>
-- Screenshots in that repository: <https://github.com/stefan-mcf/api-webhook-bridge/tree/main/docs/screenshots>
+[Companion projects](../proof-spoke-architecture.md)

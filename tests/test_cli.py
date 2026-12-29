@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
-from typing import Generator
 
 import pytest
 from typer.testing import CliRunner
 
+from auto_kit import pattern_runner
 from auto_kit.cli import app
 
 runner = CliRunner()
@@ -26,8 +25,8 @@ EXPECTED_PATTERNS = {
 
 
 @pytest.fixture
-def isolated_pattern(tmp_path: Path) -> Generator[Path, None, None]:
-    """Create a valid pattern under tmp_path/patterns/ so discover_patterns works."""
+def isolated_pattern(tmp_path: Path) -> Path:
+    """A valid custom pattern outside the installed catalogue."""
     patterns_dir = tmp_path / "patterns"
     patterns_dir.mkdir()
     pattern_dir = patterns_dir / "test-pattern"
@@ -55,44 +54,51 @@ def isolated_pattern(tmp_path: Path) -> Generator[Path, None, None]:
     with open(pattern_dir / "README.md", "w") as f:
         f.write("# Test Pattern\n" * 20)
 
-    yield pattern_dir
+    return pattern_dir
 
 
 class TestCLIListPatterns:
-    def test_list_no_patterns(self, tmp_path: Path) -> None:
-        """Run from a temp dir with no patterns/ directory."""
-        original = Path.cwd()
-        try:
-            os.chdir(str(tmp_path))
-            result = runner.invoke(app, ["list-patterns"])
-            assert result.exit_code == 0
-            assert "No patterns found" in result.stdout
-        finally:
-            os.chdir(str(original))
+    def test_list_no_patterns(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(pattern_runner, "PATTERNS_ROOT", tmp_path)
+        result = runner.invoke(app, ["list-patterns"])
+        assert result.exit_code == 0
+        assert "No patterns found" in result.stdout
 
-    def test_list_with_pattern(self, isolated_pattern: Path) -> None:
-        """Run from tmp dir with patterns/ containing a test pattern."""
-        original = Path.cwd()
-        try:
-            os.chdir(str(isolated_pattern.parent.parent))
-            result = runner.invoke(app, ["list-patterns"])
-            assert result.exit_code == 0
-            assert "test-pattern" in result.stdout
-        finally:
-            os.chdir(str(original))
-
-    def test_auto_kit_list_patterns_shows_every_shipped_pattern(self) -> None:
-        original = Path.cwd()
-        try:
-            os.chdir(str(REPO_ROOT))
-            result = runner.invoke(app, ["list-patterns"])
-        finally:
-            os.chdir(str(original))
+    def test_list_ignores_working_directory(
+        self, isolated_pattern: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(isolated_pattern.parent.parent)
+        result = runner.invoke(app, ["list-patterns"])
 
         assert result.exit_code == 0
         assert "Found 7 pattern(s)" in result.stdout
+        assert "test-pattern" not in result.stdout
         for pattern_name in EXPECTED_PATTERNS:
             assert pattern_name in result.stdout
+
+
+@pytest.mark.parametrize("command", ["run", "validate"])
+def test_documented_path_uses_packaged_files_outside_checkout(
+    command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A same-named directory at the invocation site cannot shadow a bundled command.
+    (tmp_path / "patterns/csv-to-crm").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, [command, "patterns/csv-to-crm"])
+    assert result.exit_code == 0
+    assert "PASS" in result.stdout
+    assert "csv-to-crm" in result.stdout
+
+
+@pytest.mark.parametrize("command", ["run", "validate"])
+def test_explicit_custom_relative_path(
+    command: str, isolated_pattern: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(isolated_pattern.parent.parent)
+    result = runner.invoke(app, [command, "patterns/test-pattern"])
+    assert result.exit_code == 0
+    assert "PASS" in result.stdout
+    assert "test-pattern" in result.stdout
 
 
 class TestCLIValidate:
@@ -141,18 +147,14 @@ class TestCLIRun:
 
 
 class TestCLIMCPValidate:
-    def test_mcp_validate_passes_for_shipped_registry(self) -> None:
-        original = Path.cwd()
-        try:
-            os.chdir(str(REPO_ROOT))
-            result = runner.invoke(app, ["mcp-validate"])
-        finally:
-            os.chdir(str(original))
+    def test_mcp_validate_passes_for_shipped_registry(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(app, ["mcp-validate"])
 
         assert result.exit_code == 0
-        assert "MCP registry valid" in result.stdout
-        assert "sectors" in result.stdout
-        assert "capabilities" in result.stdout
+        assert "MCP registry valid: 9 sectors, 6 capabilities" in result.stdout
 
     def test_mcp_serve_help_documents_stdio_server(self) -> None:
         result = runner.invoke(app, ["mcp-serve", "--help"])
@@ -162,25 +164,23 @@ class TestCLIMCPValidate:
 
 
 class TestCLIValidateAll:
-    def test_validate_all_with_patterns(self, isolated_pattern: Path) -> None:
-        original = Path.cwd()
-        try:
-            os.chdir(str(isolated_pattern.parent.parent))
-            result = runner.invoke(app, ["validate-all"])
-            assert result.exit_code == 0
-            assert "PASS" in result.stdout or "passed" in result.stdout
-        finally:
-            os.chdir(str(original))
+    def test_validate_all_fails_if_packaged_patterns_are_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(pattern_runner, "PATTERNS_ROOT", tmp_path)
+        result = runner.invoke(app, ["validate-all"])
+        assert result.exit_code == 1
+        assert "7 pattern(s): 0 passed, 7 failed" in result.stdout
+        assert "Missing required file: workflow.json" in result.stdout
 
-    def test_auto_kit_validate_all_covers_all_shipped_patterns(self) -> None:
-        original = Path.cwd()
-        try:
-            os.chdir(str(REPO_ROOT))
-            result = runner.invoke(app, ["validate-all"])
-        finally:
-            os.chdir(str(original))
+    def test_auto_kit_validate_all_covers_all_shipped_patterns(
+        self, isolated_pattern: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(isolated_pattern.parent.parent)
+        result = runner.invoke(app, ["validate-all"])
 
         assert result.exit_code == 0
         assert "7 pattern(s): 7 passed, 0 failed" in result.stdout
+        assert "test-pattern" not in result.stdout
         for pattern_name in EXPECTED_PATTERNS:
             assert f"Checking {pattern_name}" in result.stdout

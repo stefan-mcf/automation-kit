@@ -1,73 +1,64 @@
-# Local Docker/API Runtime
+# Wheel and Docker checks
 
-Automation Kit can run its CLI and local API surface in Docker without creating accounts, cloud resources, paid infrastructure, or live external-service connections.
+The command line, HTTP API and MCP server read workflows from the installed package. An editable install can hide a missing file in a distribution because the source tree is still present. The [CI workflow](../.github/workflows/ci.yml) checks the wheel and the running container separately.
 
-## Boundary
+## Install outside the checkout
 
-- local only;
-- no cloud resources;
-- no live external-service connections;
-- no real customer data;
-- `AUTO_KIT_USE_LIVE_SERVICES=false` by default;
-- healthcheck uses the local `/health` endpoint only.
-
-This is not a production deployment claim. It is a reproducible local runtime check showing that the FastAPI/OpenAPI wrapper can run inside the same container package used for CLI validation.
-
-## CLI container validation
+Start in the repository root with Python 3.11 or later. This Bash or Zsh example builds a wheel and installs it in a temporary directory.
 
 ```bash
-docker build -t automation-kit .
-docker run --rm automation-kit validate-all
+(
+  set -e
+  tmp=$(mktemp -d)
+  python -m pip wheel . \
+    --no-deps -w "$tmp"
+  cd "$tmp"
+  python -m venv env
+  source env/bin/activate
+  pip install ./*.whl
+  auto-kit validate-all
+  auto-kit mcp-validate
+  auto-kit run patterns/csv-to-crm
+)
 ```
 
-Expected result:
+Expect seven valid patterns, six registered capabilities across nine sectors and a passing CSV comparison. The subshell leaves your current environment unchanged. The temporary directory retains the wheel and environment for inspection.
 
-```text
-7 pattern(s): 7 passed, 0 failed
-```
+## Test the image
 
-## API mode with Docker Compose
+From the repository root, use Docker with Compose v2. Building the [image](../Dockerfile) downloads dependencies. The two subsequent commands disable container networking during validation.
 
 ```bash
-docker compose up --build automation-kit-api
+docker compose config --quiet
+docker compose build
+image=automation-kit:local
+docker run --rm --network none \
+  "$image" validate-all
+docker run --rm --network none \
+  "$image" mcp-validate
 ```
 
-The Compose service overrides the image entrypoint and runs:
+## Run the local API
+
+[Compose](../docker-compose.yml) starts Uvicorn in place of the CLI. It publishes port 8000 on `127.0.0.1` and sets `AUTO_KIT_USE_LIVE_SERVICES` to `false`.
 
 ```bash
-uvicorn auto_kit.api:app --host 0.0.0.0 --port 8000
-```
-
-Smoke checks from the host:
-
-```bash
-curl -fsS http://127.0.0.1:8000/health
-curl -fsS http://127.0.0.1:8000/patterns
-curl -fsS http://127.0.0.1:8000/openapi.json
-```
-
-The expected `/health` response includes:
-
-```json
-{"status":"ok","fixture_safe":true,"live_services_used":false}
-```
-
-## Healthcheck
-
-`docker-compose.yml` includes a `healthcheck` that calls `http://127.0.0.1:8000/health` from inside the container with Python standard library networking. It does not require curl inside the image.
-
-## Stop command
-
-```bash
+docker compose up --wait
+base=http://127.0.0.1:8000
+api=$base/patterns
+curl -fsS "$base/health"
+curl -fsS "$api"
+curl -fsS "$api/csv-to-crm/run" \
+  --json '{}'
 docker compose down
 ```
 
-## Human gate
+The example uses curl 7.82 or later. The [API guide](api.md) describes the JSON response.
 
-Stop and ask before any of these actions:
+| Check | Expected result |
+| :--- | :--- |
+| **Process** | `/health` returns `ok` even if workflow data is missing. |
+| **Catalogue** | The Compose health check polls `/patterns` until it lists seven entries. |
+| **Execution** | The CSV request returns `passed`, five mock contacts and a duplicate count of one. |
 
-- deploying to Render, Fly.io, Railway, AWS, GCP, Azure, or other cloud platforms;
-- adding cloud secrets or external-service credentials;
-- changing repository visibility;
-- publishing a release;
-- using this endpoint with real customer data or external platform delivery.
+CI also checks that the enabled names are exactly `csv-to-crm`, `lead-enrichment` and `webhook-router`. The local service provides no authentication or persistent CRM storage.

@@ -1,88 +1,34 @@
-# Quick Start Guide
+# Local setup
 
-## Requirements
-
-- Python 3.11+
-- Docker optional for container checks
-
-## 1. Install
+Use Python 3.11 or later. Run the commands at the root of the checkout you want to test. The shell examples use Bash or Zsh.
 
 ```bash
-git clone https://github.com/stefan-mcf/automation-kit.git
-cd automation-kit
-
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-## 2. List patterns
+The editable install reads the Python files and workflow data in this checkout. Setup requires access to the Python dependencies. The examples need no provider accounts or API keys.
+
+## First run
 
 ```bash
 auto-kit list-patterns
-```
-
-Expected:
-
-```text
-Found 7 pattern(s):
-```
-
-Patterns:
-
-- `calendar-booking`
-- `csv-to-crm`
-- `email-parser`
-- `lead-enrichment`
-- `product-creative-pack`
-- `slack-alerts`
-- `webhook-router`
-
-## 3. Validate all patterns
-
-```bash
 auto-kit validate-all
-```
-
-Expected:
-
-```text
-7 pattern(s): 7 passed, 0 failed
-```
-
-## 4. Run a pattern
-
-```bash
 auto-kit run patterns/csv-to-crm
+auto-kit mcp-validate
 ```
 
-## 5. Run tests
+Expect seven workflows, seven successful validations and `[PASS] csv-to-crm/default`. The registry contains **nine sectors and six capabilities**. Three capabilities can run locally and three describe companion projects.
+
+The command line prints a summary. Inspect the [input CSV](../patterns/csv-to-crm/fixtures/input.csv) and [expected contacts](../patterns/csv-to-crm/fixtures/expected_output.json) to check which fields change. Use the [local API](api.md) to retrieve the actual result as JSON.
+
+## Test the checkout
 
 ```bash
 python -m pytest -q
+python -m ruff check .
+python -m mypy src
 ```
 
-## 6. Local API
-
-```bash
-PYTHONPATH=src uvicorn auto_kit.api:app --host 127.0.0.1 --port 8000
-curl -fsS http://127.0.0.1:8000/health
-curl -fsS http://127.0.0.1:8000/patterns
-```
-
-OpenAPI docs at `http://127.0.0.1:8000/docs`.
-
-## 7. MCP
-
-```bash
-auto-kit mcp-validate
-auto-kit mcp-serve
-```
-
-## 8. Docker
-
-```bash
-docker build -t automation-kit .
-docker run --rm automation-kit list-patterns
-docker run --rm automation-kit validate-all
-```
+The tests include the [MCP client and server](mcp.md). Docker is optional for local development. The [packaging guide](deployment.md) covers a separate wheel installation and the Compose service.

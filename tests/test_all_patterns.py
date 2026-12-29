@@ -1,10 +1,9 @@
-"""Cross-pattern test matrix — discovers and validates all shipped patterns."""
+"""Discovery, layout and fixture checks for all shipped patterns."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from auto_kit.pattern_runner import discover_patterns, validate_pattern
+from auto_kit.paths import PATTERNS_ROOT
+from auto_kit.pattern_runner import discover_patterns, run_pattern_module, validate_pattern
 
 EXPECTED_PATTERNS = {
     "calendar-booking",
@@ -51,16 +50,15 @@ class TestAllPatterns:
         for pattern_path in discover_patterns():
             fixtures_dir = pattern_path / "fixtures"
             expected_output = fixtures_dir / "expected_output.json"
-            data_fixtures = [
-                fixture
-                for fixture in fixtures_dir.iterdir()
-                if fixture.is_file()
-                and fixture.name != "expected_output.json"
-                and fixture.suffix in {".csv", ".json", ".jsonl"}
-            ]
+            input_file = "input.csv" if pattern_path.name == "csv-to-crm" else "input.json"
 
             assert expected_output.is_file(), f"{pattern_path.name} missing expected_output.json"
-            assert data_fixtures, f"{pattern_path.name} missing input fixture file"
+            assert (fixtures_dir / input_file).is_file(), f"{pattern_path} missing {input_file}"
+
+    def test_all_default_fixtures_match(self) -> None:
+        for pattern_path in discover_patterns():
+            result = run_pattern_module(pattern_path)
+            assert result.passed, f"{result.summary()}: {result.errors}"
 
     def test_each_pattern_readme_is_substantial(self) -> None:
         for pattern_path in discover_patterns():
@@ -69,8 +67,7 @@ class TestAllPatterns:
             assert len(readme) > 50, f"{pattern_path.name} README too short ({len(readme)} chars)"
 
     def test_pattern_directories_match_discovered_patterns(self) -> None:
-        pattern_root = Path("patterns")
-        directory_names = {path.name for path in pattern_root.iterdir() if path.is_dir()}
+        directory_names = {path.name for path in PATTERNS_ROOT.iterdir() if path.is_dir()}
         discovered_names = {path.name for path in discover_patterns()}
 
         assert directory_names == discovered_names == EXPECTED_PATTERNS

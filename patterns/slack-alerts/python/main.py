@@ -1,4 +1,4 @@
-"""Pattern 6: Slack/Teams Alert Pipeline — deduplicate, route, and send alerts via MockSlackClient.
+"""Group monitoring events by type and severity and record mock Slack alerts.
 
 Usage:
     from auto_kit.pattern_runner import run_pattern_module
@@ -54,7 +54,7 @@ class AlertPipeline:
 
         Returns:
             dict with keys:
-                alerts     — list of successfully sent alert records
+                alerts     — list of mock alert records
                 suppressed — list of suppressed event summaries
                 total      — total number of input events
         """

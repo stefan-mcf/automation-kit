@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import runpy
 from pathlib import Path
 
 from auto_kit.mock_clients import MockCRMClient
@@ -23,14 +24,10 @@ def _load_csv_rows() -> list[dict[str, str]]:
     return rows
 
 
-def _run_main() -> dict:
+def _run_main(pattern_path: Path = HERE) -> dict:
     """Run the pattern's main function."""
-    import sys
-
-    sys.path.insert(0, str(HERE / "python"))
-    from main import run as pattern_run
-
-    return pattern_run(pattern_path=str(HERE))
+    pattern_run = runpy.run_path(str(HERE / "python" / "main.py"))["run"]
+    return pattern_run(pattern_path=str(pattern_path))
 
 
 class TestCsvDedup:
@@ -49,17 +46,8 @@ class TestCsvDedup:
 
     def test_dedup_keeps_last_occurrence(self):
         """Duplicate emails should be deduped, keeping the last occurrence."""
-        rows = _load_csv_rows()
-
-        seen: dict[str, dict[str, str]] = {}
-        for row in rows:
-            email = row.get("email", "").lower().strip()
-            if email:
-                seen[email] = row
-
-        # alice@acmecorp.com appears twice — last row has company "Acme Corp Updated"
-        alice = seen.get("alice@acmecorp.com")
-        assert alice is not None
+        records = _run_main()["upserted_contacts"]
+        alice = next(row for row in records if row["email"] == "alice@acmecorp.com")
         assert alice["company"] == "Acme Corp Updated"
         assert alice["phone"] == "+1-555-0105"
         assert alice["source"] == "email"
@@ -103,6 +91,8 @@ class TestUpsertPayload:
         assert len(result) == 1
         assert "id" in result[0]
         assert result[0]["email"] == "test@example.com"
+        assert client.batch_upsert(contacts) == result
+        assert contacts[0]["email"] == "test@example.com"
 
     def test_upserted_contacts_have_contact_id(self):
         """CRM records should include a contact_id (id field)."""
@@ -133,17 +123,24 @@ class TestUpsertPayload:
 class TestEdgeCases:
     """Edge case tests for CSV parsing and dedup."""
 
-    def test_empty_email_skipped(self):
-        """Rows with empty email should not be upserted."""
-        # This test uses a synthetic edge case inline
-        rows = [
-            {"email": "", "name": "No Email"},
-            {"email": "valid@test.com", "name": "Valid"},
-        ]
-        seen: dict[str, dict[str, str]] = {}
-        for row in rows:
-            email = row.get("email", "").lower().strip()
-            if email:
-                seen[email] = row
-        assert "valid@test.com" in seen
-        assert "" not in seen
+    def test_empty_email_skipped(self, tmp_path):
+        (tmp_path / "fixtures").mkdir()
+        (tmp_path / "fixtures/input.csv").write_text(
+            "name,email\nNo Email,\nValid,valid@example.com\n"
+        )
+        result = _run_main(tmp_path)
+        assert result["total"] == 2
+        assert result["deduped_count"] == 0
+        assert [row["email"] for row in result["upserted_contacts"]] == ["valid@example.com"]
+
+    def test_mixed_case_duplicate_and_blank_email(self, tmp_path):
+        (tmp_path / "fixtures").mkdir()
+        (tmp_path / "fixtures/input.csv").write_text(
+            "name,email\nInitial, A@Example.com \nSkipped,  \nUpdated,a@example.com\n"
+        )
+        result = _run_main(tmp_path)
+        assert result["total"] == 3
+        assert result["deduped_count"] == 1
+        assert len(result["upserted_contacts"]) == 1
+        assert result["upserted_contacts"][0]["name"] == "Updated"
+        assert result["upserted_contacts"][0]["email"] == "a@example.com"

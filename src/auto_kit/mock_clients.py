@@ -23,7 +23,12 @@ class MockCRMClient:
 
     def batch_upsert(self, contacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Batch upsert contacts."""
-        return [self.upsert_contact(c.pop("email", "unknown@example.com"), c) for c in contacts]
+        records = []
+        for contact in contacts:
+            data = contact.copy()
+            email = data.pop("email", "unknown@example.com")
+            records.append(self.upsert_contact(email, data))
+        return records
 
 
 class MockEmailClient:

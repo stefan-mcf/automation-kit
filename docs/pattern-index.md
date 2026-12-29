@@ -1,40 +1,30 @@
-# Pattern Index
+# Workflow catalogue
 
-Automation Kit contains seven local-safe automation patterns. Each pattern pairs a declarative `workflow.json` with a tested Python implementation, synthetic fixtures, and pattern-specific documentation.
+All seven examples use synthetic inputs. The links in the first column open the implementation guides. The second column links to each complete expected result.
 
-| Pattern | Inputs | Outputs | Low-code value | Python value | External automation fit | Live services required |
-|---------|--------|---------|----------------|--------------|----------------|------------------------|
-| `calendar-booking` | booking request JSON | availability decision, event record, confirmation email | Models webhook → calendar → email flow with timezone checks | Shows deterministic conflict handling and alternative-slot suggestions | calendar automation, Calendly/Google Calendar handoffs | No |
-| `csv-to-crm` | lead CSV | deduplicated CRM upsert summary | Classic Zapier/Make CSV import pattern with idempotent upserts | Testable parsing, normalization, and mock CRM boundary | CRM cleanup, list import, lead ops | No |
-| `email-parser` | raw email JSON | intent classification and routed queue record | Turns inbox triggers into structured support/sales/billing routes | Transparent keyword classifier and spam/manual-review branches | helpdesk triage, lead routing, mailbox ops | No |
-| `lead-enrichment` | lead JSON | enriched firmographic lead records | Matches low-code enrichment steps with fallback for unknown domains | Deterministic mock provider and manual-research flags | B2B prospect enrichment, CRM hygiene | No |
-| `product-creative-pack` | synthetic product brief JSON | prompt pack, ComfyUI manifest, mock asset records, review packet | Maps ecommerce creative ops into prompt, asset, and review stages | Isolates ComfyUI behind a non-executing manifest and disabled client | product listing creative, ad asset prep, human review | No by default; live ComfyUI is gated |
-| `slack-alerts` | event JSON | deduplicated channel messages via mock Slack client | Represents alert routing from monitoring/event triggers | Tests formatting, severity routes, and deduplication | ops alerts, incident notifications, team reporting | No |
-| `webhook-router` | webhook JSON | typed handler response or dead-letter queue item | Represents a central webhook fan-out/router pattern | Explicit unknown-type and missing-field handling | third-party webhook integrations, event routing | No |
+## Command line, FastAPI and MCP
 
-## Verification contract
+| Workflow | Sample result |
+| :--- | :--- |
+| [CRM import](../patterns/csv-to-crm/) | [Five contacts](../patterns/csv-to-crm/fixtures/expected_output.json) remain after two rows match on email. The last row for that address supplies the contact details. |
+| [Lead enrichment](../patterns/lead-enrichment/) | [Three matches](../patterns/lead-enrichment/fixtures/expected_output.json) return company details. The fourth domain needs research. |
+| [Webhook routing](../patterns/webhook-router/) | [Three events](../patterns/webhook-router/fixtures/expected_output.json) reach handlers. Two go to the dead letter list because the event type is unknown or absent. |
 
-Every pattern must keep this artifact set:
+The router checks required fields. It does not verify sender signatures. The dead letter list records reasons for the current batch and omits the full payload a replay would need.
 
-- `workflow.json` for low-code-style structure and review.
-- `README.md` explaining the workflow boundary.
-- `fixtures/expected_output.json` plus at least one input fixture.
-- `python/main.py` with a deterministic `run()` entrypoint.
-- `python/test_*.py` with pattern-level regression tests.
+## Command line only
 
-The repository enforces this with `tests/test_all_patterns.py` and the CLI matrix in `tests/test_cli.py`.
+| Workflow | Sample result |
+| :--- | :--- |
+| [Calendar booking](../patterns/calendar-booking/) | A meeting overlaps the requested slot. The calendar returns [three alternatives](../patterns/calendar-booking/fixtures/expected_output.json) and creates no event. |
+| [Email routing](../patterns/email-parser/) | Keyword scores assign [four messages](../patterns/email-parser/fixtures/expected_output.json) to queues. A fifth goes to a person for review. |
+| [Product creative](../patterns/product-creative-pack/) | A product brief yields [three prompts and mock asset records](../patterns/product-creative-pack/fixtures/expected_output.json) for approval. The workflow generates no images. |
+| [Slack alerts](../patterns/slack-alerts/) | [Four mock alerts](../patterns/slack-alerts/fixtures/expected_output.json) remain after the second low inventory warning is suppressed. |
 
+The calendar example sends no confirmation email. The email score counts keyword matches without calling a model. Slack suppression uses event type and severity within one batch, so two distinct incidents with the same pair can collapse into one alert.
 
-## Case-study links
+## Verification
 
-Use case-study docs when a reviewer needs one specific example instead of the whole framework:
+[Catalogue tests](../tests/test_all_patterns.py) compare the discovered names with the expected set, check the files for each workflow and run every Python implementation against its saved result. [Interface tests](../tests/test_api.py) check which workflows the API permits.
 
-- `docs/case-studies/api-webhook-bridge.md` for API, webhook, CRM-style, ecommerce-style, payment-style, Airtable-style, or Slack-style integration workflows.
-
-Case studies stay fixture-safe by default and do not authorize live credentials or external delivery.
-
-## Companion case-study repositories
-
-Companion repositories provide concrete workflows with fixtures, tests and reviewable outputs.
-
-See [companion architecture](proof-spoke-architecture.md) for repository roles and validation.
+[Local setup](quickstart.md) · [Execution model](architecture.md) · [MCP examples](../examples/mcp/)

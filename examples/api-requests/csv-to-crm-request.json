@@ -1,6 +1,3 @@
 {
-  "fixture_name": "default",
-  "input": {
-    "source": "synthetic-leads.csv"
-  }
+  "fixture_name": "default"
 }

@@ -1,92 +1,31 @@
-# Calendar Booking Pattern
+# Calendar availability
 
-A timezone-aware calendar availability checker that detects double-booking
-conflicts and suggests alternative time slots.
+The [sample request](fixtures/input.json) asks for 14:00 to 15:00 in New York. An existing meeting fills that hour. The [result](fixtures/expected_output.json) names the meeting, sets `available` to `false` and returns **three alternatives**.
 
-## Problem
+## Conflict checks
 
-Calendar booking is deceptively complex. Two common pitfalls:
+The request uses the named time zone `America/New_York`. Each recorded meeting includes a UTC offset. On the sample date, 14:00 in New York and 18:00 UTC describe the same instant.
 
-### 1. Timezone handling
+Two appointments overlap if each starts before the other ends. The strict comparison permits back-to-back meetings. The 13:00 suggestion begins exactly when the lunch break ends.
 
-A slot expressed as `2025-06-15T14:00` in America/New_York (EDT, UTC-4)
-is `18:00 UTC`. If the system treats both as naive (timezone-unaware)
-datetimes, comparisons across timezones silently break.
+| Candidate | New York time |
+| :--- | :--- |
+| **After the meeting** | 15:00 to 16:00 |
+| **Before the meeting** | 13:00 to 14:00 |
+| **Next day** | 14:00 to 15:00 |
 
-**In this pattern:** `TimeSlotManager` uses Python's `zoneinfo.ZoneInfo`
-to attach timezone info to parsed dates via `datetime.replace(tzinfo=tz)`.
-Existing event times from fixtures are parsed with `datetime.fromisoformat()`
-which preserves their embedded UTC offsets (e.g. `-04:00`).
+The [scheduler](python/main.py) uses the first conflicting meeting to propose slots of the requested duration. It checks every candidate against all recorded meetings and drops any further clashes. A crowded calendar can leave fewer than three options.
 
-All overlap comparisons happen on `datetime` objects that carry tzinfo,
-so `2025-06-15T14:00:00-04:00` correctly compares equal to
-`2025-06-15T18:00:00+00:00`.
+When the requested time is free, the workflow returns a proposed event with the attendee and start and end times. It leaves the calendar untouched and sends no confirmation email.
 
-### 2. Double-booking / overlap detection
+## Local checks
 
-Two slots can relate in several overlapping ways:
-
-- A is fully inside B: `A.start >= B.start and A.end <= B.end`
-- A overlaps B's start: `A.start < B.start < A.end < B.end`
-- A overlaps B's end: `B.start < A.start < B.end < A.end`
-- A fully contains B: `A.start < B.start and A.end > B.end`
-
-The naive check `A.start < B.end and A.end > B.start` correctly handles
-all four cases and is the implementation used in this pattern.
-
-## Fixtures
-
-| File | Purpose |
-|------|---------|
-| `fixtures/input.json` | Booking request with a conflicting event, plus background events |
-| `fixtures/expected_output.json` | Expected result for the conflict scenario |
-
-## Usage
-
-```python
-from auto_kit.pattern_runner import run_pattern_module
-
-result = run_pattern_module("patterns/calendar-booking")
-print(result.summary())
-```
-
-Or run directly:
+Run the command line example and tests in the repository root. The tests cover time zone differences, overlapping slots and free appointments. FastAPI and MCP list this workflow for inspection only.
 
 ```bash
-python patterns/calendar-booking/python/main.py
+pattern=patterns/calendar-booking
+auto-kit run "$pattern"
+python -m pytest -q "$pattern"
 ```
 
-## Output fields
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `available` | bool | True if the requested slot is free |
-| `suggested_slots` | list[dict] | Up to 3 alternative slots when unavailable |
-| `event` | dict or null | Created event details when available |
-| `conflict_reason` | str or null | Human-readable conflict description |
-
-## Alternative slot strategy
-
-When a conflict is detected, the manager suggests up to 3 alternatives:
-
-1. **Right after** the conflicting event (same day)
-2. **Right before** the conflicting event (same day)
-3. **Same time, next calendar day**
-
-Each suggestion is verified against *all* existing events before inclusion.
-
-## Workflow (n8n-style)
-
-```mermaid
-graph LR
-    A[Booking Webhook] --> B[Availability Check]
-    B -- available --> C[Create Event]
-    B -- conflict --> A
-    C --> D[Send Confirmation]
-```
-
-Nodes:
-1. **Booking Webhook** — receives POST requests with slot + attendee data
-2. **Availability Check** — runs TimeSlotManager logic
-3. **Create Event** — creates calendar entry on available slots
-4. **Send Confirmation** — emails attendee with booking details
+[Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_calendar_booking.py)

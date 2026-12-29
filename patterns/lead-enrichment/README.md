@@ -1,98 +1,34 @@
-# Pattern 3: Lead Enrichment
+# Lead enrichment
 
-Enrich raw leads (company name, domain, contact info) with firmographic data
-from a lead database. Handles known and unknown domains gracefully.
+The [four sample leads](fixtures/input.json) include three companies in a local lookup table. The fourth, Unknown Corp, stays in the result with its original contact details and a **needs research** status.
 
-## Capabilities
+## Domain matching
 
-1. Accepts a list of leads with `company`, `domain`, `contact_name`, `email`
-2. Looks up each domain in the lead database (`MockLeadDatabase.enrich()`)
-3. Merges enrichment data (industry, size, region, contact_role, source_url)
-4. Marks unknown domains as `needs_research` instead of dropping them
-5. Returns a summary with counts
+The [lookup](../../src/auto_kit/mock_clients.py) trims whitespace and lowercases the domain before looking for an exact match. It does not infer a parent domain or search by company name. For example, `acmecorp.com` matches the sample record but `sales.acmecorp.com` needs research.
 
-## Input Format (fixtures/input.json)
+| Domain | Result |
+| :--- | :--- |
+| **acmecorp.com** | Manufacturing, North America |
+| **globex.io** | Software, Europe |
+| **initech.org** | Technology, North America |
+| **unknowncorp.xyz** | No match. Keep the lead for research. |
 
-```json
-[
-  {
-    "company": "Acme Corp",
-    "domain": "acmecorp.com",
-    "contact_name": "John Smith",
-    "email": "john@acmecorp.com"
-  }
-]
+## Returned records
+
+A match supplies the company name, industry, size, region, contact role and a sample source URL. The URL is a fixture value. The lookup makes no web requests.
+
+For each unmatched domain, the company name stays intact and the additional fields remain `null`. The [saved result](fixtures/expected_output.json) preserves the input order, contact names and email addresses. A consumer can filter on `enrichment_status` without joining the results back to the original leads.
+
+The workflow stops at the returned records. It makes no CRM updates.
+
+## Local checks
+
+Run the sample and domain tests in the repository root. The expected totals are **three enriched** and **one for research**. FastAPI and MCP expose the same sample.
+
+```bash
+pattern=patterns/lead-enrichment
+auto-kit run "$pattern"
+python -m pytest -q "$pattern"
 ```
 
-## Output Format
-
-```json
-{
-  "enriched_leads": [
-    {
-      "company": "Acme Corp",
-      "domain": "acmecorp.com",
-      "industry": "Manufacturing",
-      "size": "500-1000",
-      "region": "North America",
-      "contact_role": "CTO",
-      "source_url": "https://acmecorp.example.com",
-      "contact_name": "John Smith",
-      "email": "john@acmecorp.com",
-      "enrichment_status": "enriched"
-    }
-  ],
-  "total": 1,
-  "enriched": 1,
-  "needs_research": 0
-}
-```
-
-## Privacy Caveats
-
-- **No PII enrichment**: The lead database (`MockLeadDatabase`) returns only
-  firmographic data (industry, size, region). It never stores or returns
-  personal information such as email addresses or phone numbers.
-- **Passthrough only**: `contact_name` and `email` are passed through from
-  input to output without modification. No additional PII is sourced.
-- **Downstream responsibility**: If enriched leads are written to a CRM or
-  data warehouse, ensure appropriate data retention and consent policies
-  are followed.
-
-## Data Quality Caveats
-
-- **Silent unknowns handled**: Unknown domains are explicitly marked with
-  `enrichment_status: "needs_research"` rather than being silently dropped.
-  Downstream systems can use this flag to trigger manual enrichment flows.
-- **Null enrichment fields**: For unknown domains, all enrichment fields
-  (`industry`, `size`, `region`, `contact_role`, `source_url`) are set to
-  `null` instead of being omitted. Consumers should expect nullable fields.
-- **Domain resolution**: The enrichment lookup is keyed strictly on domain
-  (e.g., `acmecorp.com`). Variations like `www.acmecorp.com` or
-  `acme-corp.com` will not match and will return `needs_research`.
-- **Stale data**: The mock database is static. In production, enrichment
-  data can become stale — consider adding a `last_updated` timestamp and
-  a refresh cadence.
-
-## Missing Data Handling
-
-| Scenario               | Behavior                                                       |
-|------------------------|----------------------------------------------------------------|
-| Unknown domain         | `enrichment_status: "needs_research"`, all enrichment fields null |
-| Empty domain           | Treated as unknown → `needs_research`                           |
-| Missing contact fields | Passthrough — whatever was in input appears in output           |
-| Partial match          | Not supported; only exact domain matches return enrichment       |
-
-## Files
-
-```
-patterns/lead-enrichment/
-  fixtures/
-    input.json              — Sample leads to enrich
-    expected_output.json    — Expected enriched output
-  python/
-    main.py                 — run() function: orchestrator entry point
-    test_main.py            — pytest test suite
-  workflow.json             — n8n-compatible workflow definition
-  README.md                 — This file
-```
+[Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_lead_enrichment.py)

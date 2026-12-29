@@ -1,20 +1,18 @@
 {
   "name": "Product Creative Pack",
-  "description": "Mock-first ecommerce creative workflow: product brief, prompt pack, ComfyUI job manifest, deterministic mock assets, and human review stop.",
+  "description": "Prepare templated prompts, mock ComfyUI jobs and placeholder asset records for review.",
   "nodes": [
     {
-      "name": "Product Brief Trigger",
-      "type": "n8n-nodes-base.webhook",
+      "name": "Read Product Brief",
+      "type": "fixture",
       "position": [0, 0],
       "parameters": {
-        "method": "POST",
-        "path": "product-creative-pack",
-        "description": "Receives synthetic ecommerce product brief and placeholder image refs."
+        "path": "fixtures/input.json"
       }
     },
     {
       "name": "Validate Required Fields",
-      "type": "n8n-nodes-base.code",
+      "type": "check",
       "position": [260, 0],
       "parameters": {
         "required_fields": [
@@ -32,7 +30,7 @@
     },
     {
       "name": "Generate Prompt Pack",
-      "type": "n8n-nodes-base.code",
+      "type": "template",
       "position": [520, 0],
       "parameters": {
         "mode": "deterministic",
@@ -41,7 +39,7 @@
     },
     {
       "name": "Prepare ComfyUI Job Manifest",
-      "type": "n8n-nodes-base.code",
+      "type": "transform",
       "position": [780, 0],
       "parameters": {
         "mode": "mock",
@@ -51,7 +49,7 @@
     },
     {
       "name": "Collect Mock Assets",
-      "type": "n8n-nodes-base.code",
+      "type": "mock",
       "position": [1040, 0],
       "parameters": {
         "asset_uri_scheme": "mock://",
@@ -60,7 +58,7 @@
     },
     {
       "name": "Build Review Packet",
-      "type": "n8n-nodes-base.code",
+      "type": "transform",
       "position": [1300, 0],
       "parameters": {
         "approval_required": true,
@@ -69,7 +67,7 @@
     },
     {
       "name": "Manual Approval Stop",
-      "type": "n8n-nodes-base.noOp",
+      "type": "output",
       "position": [1560, 0],
       "parameters": {
         "stop_boundary": "human_review_required",
@@ -80,7 +78,7 @@
   ],
   "connections": [
     {
-      "source": "Product Brief Trigger",
+      "source": "Read Product Brief",
       "target": "Validate Required Fields"
     },
     {
@@ -107,8 +105,6 @@
   "metadata": {
     "pattern": "product-creative-pack",
     "live_services_required": false,
-    "comfyui_mode": "mock-first",
-    "tranche": 8,
-    "import_note": "n8n-style workflow artifact for review; validate before live n8n import."
+    "comfyui_mode": "mock_only"
   }
 }

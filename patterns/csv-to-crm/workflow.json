@@ -1,6 +1,6 @@
 {
   "name": "CSV to CRM Sync",
-  "description": "Read leads from a CSV file, deduplicate by email, and upsert into CRM.",
+  "description": "Keep the last row for each non-blank email address and write the contacts to a mock CRM.",
   "nodes": [
     {
       "name": "Read CSV",
@@ -33,7 +33,6 @@
       "position": [500, 0],
       "parameters": {
         "client": "MockCRMClient",
-        "batchSize": 10,
         "matchField": "email"
       }
     },
@@ -42,7 +41,7 @@
       "type": "outputResult",
       "position": [750, 0],
       "parameters": {
-        "includeFields": ["email", "name", "company", "source"]
+        "includeFields": ["id", "email", "name", "company", "phone", "source"]
       }
     }
   ],

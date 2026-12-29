@@ -60,7 +60,7 @@
     "execute_live": false,
     "requires_live_services": false,
     "workflow_template": "comfyui_workflow_api.json",
-    "client_boundary": "deferred_to_tranche_9_or_later",
+    "client_boundary": "mock_only",
     "jobs": [
       {
         "job_id": "comfyui-prompt-01",

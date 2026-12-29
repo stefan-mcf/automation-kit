@@ -1,20 +1,15 @@
-# Automation Kit companion architecture
+# Related automation projects
 
-Automation Kit supplies the reusable pattern runner, workflow contracts, synthetic fixtures, mock adapters and validation tools. Its CLI, API and MCP interfaces expose selected capabilities. Each companion project owns the rules, reports and examples for its workflow.
+The [capability registry](../src/auto_kit/registry/capabilities.yaml) lists three companion projects alongside the three runnable examples. An MCP client can look up each companion and its documentation. A call to run one returns `not_runnable`.
 
-## Companion projects
+| Project | Relationship to Automation Kit |
+| :--- | :--- |
+| [API Webhook Bridge](case-studies/api-webhook-bridge.md) | Pins a specific Kit commit for contract loading and mock clients. The bridge handles field mapping, duplicate delivery and audit records. |
+| [Automation Debugger](case-studies/automation-debugger.md) | Runs independently. It uses synthetic failures to test diagnosis, replay decisions and repair reports. |
+| [Sheets Airtable Sync](https://github.com/stefan-mcf/sheets-airtable-sync) | Runs its own spreadsheet checks. It previews Airtable upserts and reports rows that need correction. |
 
-| Project | Role |
-| --- | --- |
-| [API Webhook Bridge](case-studies/api-webhook-bridge.md) | Uses a pinned Automation Kit revision for contract loading and mock clients. The bridge handles validation, field mapping, idempotency and audit records. |
-| [Automation Debugger](case-studies/automation-debugger.md) | Runs independently and uses shared conventions for failure diagnosis, controlled local replay and reviewable reports. |
-| [Sheets Airtable Sync](https://github.com/stefan-mcf/sheets-airtable-sync) | Validates and deduplicates rows, then previews Airtable upserts. Its local workflow runs independently. |
-| [Review Router](https://github.com/stefan-mcf/review-router) | Routes supplied classifier metadata through deterministic policy and human-review rules. |
-| [Invoice Router](https://github.com/stefan-mcf/invoice-router) | Validates invoice inputs and produces review records and accounting export previews. Its local workflow runs independently. |
+## Choosing an example
 
-## Validation
+The [Kit webhook router](../patterns/webhook-router/) records which handler receives each event. To inspect field mapping and the effect of sending the same event twice, use the Bridge. To investigate an event that already failed, use the Debugger.
 
-- Document the implemented workflow, the Automation Kit dependency or shared conventions, and the operating limits.
-- Include synthetic inputs, deterministic expected outputs, and tests for the main flow and a failure or review path.
-- Provide a reproducible command and one inspectable run result.
-- Use mock destinations by default and keep live credentials outside the examples.
+The Kit’s [registry tests](../tests/test_capability_registry.py) check that each local reference exists. Each project maintains its own examples and test results.

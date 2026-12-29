@@ -1,4 +1,4 @@
-"""Local FastAPI proof surface for fixture-safe Automation Kit patterns."""
+"""Local HTTP API for running Automation Kit patterns on sample data."""
 
 from __future__ import annotations
 
@@ -9,31 +9,31 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from auto_kit.paths import PATTERNS_ROOT
 from auto_kit.pattern_runner import discover_patterns, load_workflow_json, run_pattern_module
 
 SUPPORTED_API_RUN_PATTERNS = {"webhook-router", "csv-to-crm", "lead-enrichment"}
-REPO_ROOT = Path(__file__).resolve().parents[2]
-PATTERNS_ROOT = REPO_ROOT / "patterns"
 SAFE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 MAX_REQUEST_BYTES = 64 * 1024
 
 app = FastAPI(
     title="Automation Kit Local API",
     version="0.1.0",
-    description="Fixture-safe local API wrapper around Automation Kit pattern proof runs.",
+    description="Inspect workflows and run supported patterns against the bundled fixtures.",
 )
 
 
 class PatternRunRequest(BaseModel):
-    """Request body for a local pattern proof run."""
+    """Run the bundled fixture. Custom input data is not accepted."""
 
-    fixture_name: str = "default"
+    model_config = ConfigDict(extra="forbid")
+    fixture_name: str = Field(default="default", json_schema_extra={"enum": ["default"]})
 
 
 class PatternRunResponse(BaseModel):
-    """Stable response contract for local pattern proof runs."""
+    """Pattern output and the result of comparison with the expected fixture."""
 
     pattern_name: str
     status: str
@@ -98,7 +98,7 @@ async def _read_limited_json_body(request: Request) -> Any:
         chunks.append(chunk)
     try:
         return json.loads(b"".join(chunks) or b"{}")
-    except JSONDecodeError as exc:
+    except (JSONDecodeError, UnicodeDecodeError) as exc:
         raise HTTPException(status_code=422, detail="Request body must be valid JSON") from exc
 
 
@@ -111,7 +111,7 @@ async def _parse_pattern_run_request(request: Request) -> PatternRunRequest:
     try:
         run_request = PatternRunRequest.model_validate(body)
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        raise HTTPException(status_code=422, detail=exc.errors(include_input=False)) from exc
     _validate_safe_name(run_request.fixture_name, "fixture_name")
     if run_request.fixture_name != "default":
         raise HTTPException(status_code=404, detail=f"Unknown fixture: {run_request.fixture_name}")
@@ -144,9 +144,19 @@ def get_pattern(pattern_name: str) -> dict[str, Any]:
     return _pattern_summary(path) | {"fixture_safe": True, "live_services_used": False}
 
 
-@app.post("/patterns/{pattern_name}/run", response_model=PatternRunResponse)
+# Reading the stream ourselves enforces the size limit before JSON decoding.
+# Publish the same request model in OpenAPI for clients and the interactive docs.
+@app.post(
+    "/patterns/{pattern_name}/run",
+    response_model=PatternRunResponse,
+    openapi_extra={
+        "requestBody": {
+            "content": {"application/json": {"schema": PatternRunRequest.model_json_schema()}},
+        },
+    },
+)
 async def run_pattern(pattern_name: str, request: Request) -> PatternRunResponse:
-    """Run a supported pattern with local fixtures and return proof metadata."""
+    """Run a supported pattern with the default fixture (maximum request size 64 KiB)."""
 
     path = _pattern_path(pattern_name)
     if pattern_name not in SUPPORTED_API_RUN_PATTERNS:

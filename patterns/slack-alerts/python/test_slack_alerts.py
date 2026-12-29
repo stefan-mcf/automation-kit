@@ -1,4 +1,4 @@
-"""Tests for the Slack/Teams Alert Pipeline pattern."""
+"""Tests for mock Slack alerts and batch suppression."""
 
 from __future__ import annotations
 
@@ -127,6 +127,18 @@ class TestAlertPipeline:
         assert len(result["suppressed"]) == 1
         assert result["total"] == 3
         assert result["suppressed"][0]["reason"] == "duplicate"
+
+    def test_distinct_items_can_share_a_key_within_one_batch(self) -> None:
+        events = [
+            {"event_type": "low_inventory", "severity": "warning", "message": item}
+            for item in ("Widget A", "Widget B")
+        ]
+        result = self.pipeline.process_events(events)
+        assert len(result["alerts"]) == len(result["suppressed"]) == 1
+        assert "Widget A" in result["alerts"][0]["text"]
+        next_batch = self.pipeline.process_events([events[1]])
+        assert not next_batch["suppressed"]
+        assert "Widget B" in next_batch["alerts"][0]["text"]
 
     def test_process_events_all_unique(self) -> None:
         """All unique events should all be delivered as alerts."""

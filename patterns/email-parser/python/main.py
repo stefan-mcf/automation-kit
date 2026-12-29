@@ -1,5 +1,4 @@
-"""Email parser + AI pattern: classify incoming emails by intent using keyword-based
-DeterministicClassifier, then route to appropriate queue (support/sales/billing/spam/human_review).
+"""Assign email queues using keyword counts in each subject and body.
 
 Usage:
     from auto_kit.pattern_runner import run_pattern_module
@@ -119,7 +118,7 @@ class DeterministicClassifier:
                 "intent": "spam",
                 "confidence": min(1.0, spam_score * 0.35),
                 "queue": "spam",
-                "summary": self._build_spam_summary(email),
+                "summary": self._build_summary("spam", email),
             }
 
         # 2. Score non-spam intents
@@ -137,7 +136,7 @@ class DeterministicClassifier:
             "intent": intent,
             "confidence": confidence,
             "queue": queue,
-            "summary": self._build_summary(queue, intent, email),
+            "summary": self._build_summary(queue, email),
         }
 
     def classify_many(
@@ -180,46 +179,29 @@ class DeterministicClassifier:
         If all scores are 0 this returns ("unknown", 0).
         """
         best_intent = "unknown"
-        best_score = -1
+        best_score = 0
         for intent, score in scores.items():
             if score > best_score:
                 best_score = score
                 best_intent = intent
         return best_intent, best_score
 
-    @staticmethod
-    def _determine_queue(intent: str, confidence: float) -> str:
+    @classmethod
+    def _determine_queue(cls, intent: str, confidence: float) -> str:
         """Determine the routing queue based on intent and confidence."""
-        if confidence < 0.6:
+        if confidence < cls.CONFIDENCE_THRESHOLD:
             return "human_review"
         return intent
 
     @staticmethod
-    def _build_summary(
-        queue: str, intent: str, email: dict[str, Any]
-    ) -> str:
+    def _build_summary(queue: str, email: dict[str, Any]) -> str:
         """Build a short human-readable summary of the routing decision."""
         subject = email.get("subject", "no subject")
         if queue == "human_review":
-            return (
-                f"Routed to human_review: low confidence "
-                f"(no actionable keywords detected) — \"{subject}\""
-            )
+            return f'Human review required for "{subject}" because the score is below threshold.'
         if queue == "spam":
-            return (
-                f"Routed to spam: unsolicited advertisement detected "
-                f"— \"{subject}\""
-            )
+            return f'Spam keyword matched in "{subject}" or its message body.'
         return f"Routed to {queue}: \"{subject}\""
-
-    @staticmethod
-    def _build_spam_summary(email: dict[str, Any]) -> str:
-        """Build summary for spam-routed emails."""
-        subject = email.get("subject", "no subject")
-        return (
-            f"Routed to spam: unsolicited advertisement detected "
-            f"— \"{subject}\""
-        )
 
 
 # ---------------------------------------------------------------------------

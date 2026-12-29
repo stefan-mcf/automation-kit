@@ -15,4 +15,4 @@ auth:
 smoke:
   start_command: PYTHONPATH=src uvicorn auto_kit.api:app --host 127.0.0.1 --port 8000
   health_url: http://127.0.0.1:8000/health
-  read_only_expectation: pattern_count >= 1
+  read_only_expectation: pattern_count >= 7

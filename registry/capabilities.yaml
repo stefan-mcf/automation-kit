@@ -8,7 +8,7 @@ capabilities:
     live_services_used: false
     description: Route typed webhook events and dead-letter unknown events.
     evidence:
-      - EVIDENCE.md
+      - patterns/webhook-router/README.md
       - docs/pattern-index.md
 
   - capability_id: pattern.csv-to-crm.default
@@ -18,9 +18,9 @@ capabilities:
     runnable: true
     fixture_safe: true
     live_services_used: false
-    description: Normalize CSV rows into CRM-ready mock records.
+    description: Normalise contacts and merge duplicate email addresses before a mock CRM upsert.
     evidence:
-      - EVIDENCE.md
+      - patterns/csv-to-crm/README.md
       - docs/pattern-index.md
 
   - capability_id: pattern.lead-enrichment.default
@@ -32,38 +32,38 @@ capabilities:
     live_services_used: false
     description: Enrich synthetic leads with deterministic firmographic fields.
     evidence:
-      - EVIDENCE.md
+      - patterns/lead-enrichment/README.md
       - docs/pattern-index.md
 
   - capability_id: spoke.api-webhook-bridge.shopify-order-to-airtable-slack
     sector_id: api-webhook
     kind: spoke
-    implementation: ../api-webhook-bridge
+    implementation: https://github.com/stefan-mcf/api-webhook-bridge
     runnable: false
     fixture_safe: true
     live_services_used: false
-    description: Shopify-style order event to Airtable-style record and Slack-style audit notification.
+    description: Map sample orders to Airtable records and prepare Slack notifications.
     evidence:
-      - docs/project-roadmap.md
+      - docs/case-studies/api-webhook-bridge.md
 
   - capability_id: spoke.automation-debugger.broken-webhook-replay
     sector_id: automation-debugging
     kind: spoke
-    implementation: ../automation-debugger
+    implementation: https://github.com/stefan-mcf/automation-debugger
     runnable: false
     fixture_safe: true
     live_services_used: false
-    description: Broken webhook diagnosis, replay, and client-readable fix report.
+    description: Diagnose failed webhooks, replay eligible events and report the repair.
     evidence:
-      - docs/project-roadmap.md
+      - docs/case-studies/automation-debugger.md
 
   - capability_id: spoke.sheets-airtable-sync.dirty-sheet-to-upsert-report
     sector_id: data-platform
     kind: spoke
-    implementation: ../sheets-airtable-sync
+    implementation: https://github.com/stefan-mcf/sheets-airtable-sync
     runnable: false
     fixture_safe: true
     live_services_used: false
-    description: Dirty spreadsheet to validated Airtable-style upsert package and rejected-row report.
+    description: Validate spreadsheet rows, preview Airtable upserts and report rejected records.
     evidence:
-      - docs/project-roadmap.md
+      - docs/proof-spoke-architecture.md

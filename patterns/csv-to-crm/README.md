@@ -1,78 +1,33 @@
-# CSV to CRM Sync
+# CRM contact import
 
-Load a CSV of leads, deduplicate by email (keeping the last occurrence), and
-upsert into a CRM using `MockCRMClient`.
+The [sample CSV](fixtures/input.csv) contains six lead records. Rows one and five share Alice Johnson’s email address. The importer keeps **five contacts** and uses the later row for Alice’s details.
 
-## Files
+## Which row survives
 
-| Path | Purpose |
-|------|---------|
-| `fixtures/input.csv` | Sample leads CSV (6 rows, 1 duplicate email) |
-| `fixtures/expected_output.json` | Expected result from `run()` |
-| `python/main.py` | Python implementation — `run(pattern_path)` |
-| `python/test_main.py` | Pytest suite — CSV parse, dedup, payload gen |
-| `workflow.json` | n8n-compatible workflow definition |
+The [importer](python/main.py) trims whitespace and lowercases each address before matching records. A repeat replaces the entire earlier row. File order decides which fields survive, even if the replacement contains an empty field.
 
-## Low-Code vs Python Tradeoffs
+| Field | Row 1 | Row 5 |
+| :--- | :--- | :--- |
+| **Company** | Acme Corp | Acme Corp Updated |
+| **Phone** | +1-555-0101 | +1-555-0105 |
+| **Source** | website | email |
 
-### Low-code (n8n workflow.json)
+Both rows would give the same contact count. The [expected contacts](fixtures/expected_output.json) also pin the updated fields, so keeping row one fails the comparison.
 
-**Pros**
-- Visual drag-and-drop editing (n8n, Node-RED, etc.)
-- No coding required for basic transformations
-- Built-in error handling with retry nodes
-- Easy to share with non-technical stakeholders
+## Counting skipped rows
 
-**Cons**
-- Hard to debug complex dedup logic
-- Limited to built-in node capabilities
-- Performance degrades with large CSVs (>10k rows)
-- No unit testing — must rely on manual verification
+`total` counts every data row. A blank address skips the row. Only a repeated, non-blank address increases `deduped_count`. Subtract the duplicate count and the number of returned contacts from the total to count blank addresses.
 
-### Python (main.py)
+The [mock CRM](../../src/auto_kit/mock_clients.py) stores contacts in memory for the run. Each record has a repeatable ID based on its email address. A fresh run starts with an empty store.
 
-**Pros**
-- Fully deterministic, testable behavior
-- Easy to add custom logic (validation, enrichment, logging)
-- Can handle large datasets efficiently
-- Version-controlled code with CI/CD
+## Local checks
 
-**Cons**
-- Requires Python knowledge to modify
-- No visual representation of the flow
-- Deployment needs an execution environment
+Run these commands at the repository root after installation. The first check compares the full result with the saved JSON. The tests also cover blank addresses, mixed case and updates to an existing contact. FastAPI and MCP can run the same sample.
 
-## Error Handling
-
-The `run()` function raises `FileNotFoundError` if `input.csv` is missing.
-The dedup step silently skips rows with empty/whitespace-only email fields.
-`MockCRMClient.batch_upsert` pops the `email` key from each payload — ensure
-the email is in the payload dict.
-
-For production, wrap `run()` in a try/except and log failures.
-
-## Import / Usage
-
-### Python
-```python
-from patterns.csv_to_crm.python.main import run
-
-result = run(pattern_path="patterns/csv-to-crm")
-print(result["upserted_contacts"])
-```
-
-### n8n
-1. Create a new workflow
-2. Click **Import** → **From JSON**
-3. Select `patterns/csv-to-crm/workflow.json`
-4. Replace the "Read CSV" node's file path with your actual CSV location
-5. Replace `MockCRMClient` with your CRM API node (HubSpot, Salesforce, etc.)
-
-### Automation Kit CLI
 ```bash
-python -c "
-from auto_kit.pattern_runner import run_pattern_module
-result = run_pattern_module('patterns/csv-to-crm')
-print(result.summary())
-"
+pattern=patterns/csv-to-crm
+auto-kit run "$pattern"
+python -m pytest -q "$pattern"
 ```
+
+[Local setup](../../docs/quickstart.md) · [Workflow](workflow.json) · [Python](python/main.py) · [Tests](python/test_csv_to_crm.py)

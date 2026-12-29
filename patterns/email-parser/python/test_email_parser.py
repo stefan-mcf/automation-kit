@@ -1,4 +1,4 @@
-"""Tests for the Email Parser + AI pattern."""
+"""Tests for keyword scoring and email queue selection."""
 
 from __future__ import annotations
 
@@ -134,6 +134,7 @@ class TestDeterministicClassifier:
         # 'cost' is a sales keyword -> 1 match -> confidence = 0.35
         assert result["confidence"] == 0.35
         assert result["queue"] == "human_review"
+        assert "below threshold" in result["summary"]
 
     def test_spam_takes_priority_over_other_intents(self) -> None:
         """If spam keywords are present, email routes to spam regardless."""

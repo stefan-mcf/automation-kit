@@ -34,23 +34,18 @@ def run(pattern_path: str | None = None) -> dict[str, Any]:
     if not csv_path.exists():
         raise FileNotFoundError(f"Input CSV not found: {csv_path}")
 
-    # Load CSV rows
-    rows: list[dict[str, str]] = []
-    with open(csv_path, newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            rows.append(dict(row))
-
-    total_raw = len(rows)
-
-    # Dedupe by email — keep last occurrence
+    total_raw = 0
+    deduped_count = 0
     seen: dict[str, dict[str, str]] = {}
-    for row in rows:
-        email = row.get("email", "").lower().strip()
-        if email:
+    with csv_path.open(newline="", encoding="utf-8") as source:
+        for row in csv.DictReader(source):
+            total_raw += 1
+            email = (row.get("email") or "").lower().strip()
+            if not email:
+                continue
+            if email in seen:
+                deduped_count += 1
             seen[email] = row
-
-    deduped_count = total_raw - len(seen)
 
     # Build payloads and upsert
     client = MockCRMClient()

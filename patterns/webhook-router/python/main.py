@@ -1,4 +1,4 @@
-"""Pattern 5: Webhook Router — route webhook payloads to type-specific handlers."""
+"""Route recorded events to handlers and record rejections within the batch."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 
 class WebhookRouter:
-    """Route webhook payloads by event type with signature validation and dead-letter support."""
+    """Select a handler by event type and check for required keys."""
 
     def __init__(self) -> None:
         self.handlers: dict[str, Any] = {
@@ -16,7 +16,7 @@ class WebhookRouter:
             "lead.captured": self._handle_lead_captured,
             "ticket.created": self._handle_ticket_created,
         }
-        self.signatures: dict[str, set[str]] = {
+        self.required_fields: dict[str, set[str]] = {
             "order.created": {"order_id", "amount"},
             "lead.captured": {"name", "email"},
             "ticket.created": {"ticket_id", "priority"},
@@ -64,8 +64,7 @@ class WebhookRouter:
             self.dead_letter.append(result)
             return result
 
-        # Signature validation: check for minimal required fields
-        required = self.signatures.get(event_type, set())
+        required = self.required_fields[event_type]
         missing = [field for field in required if field not in payload]
         if missing:
             result = {

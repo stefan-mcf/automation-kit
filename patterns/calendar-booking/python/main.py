@@ -1,5 +1,4 @@
-"""Pattern 4: Calendar Booking — timezone-aware availability check with
-alternative slot suggestion.
+"""Check a requested appointment against recorded calendar events.
 
 A TimeSlotManager checks a requested slot against existing calendar events,
 detects overlaps, and suggests alternative time slots when a conflict is found.
@@ -65,7 +64,7 @@ class TimeSlotManager:
             dict with fields:
                 - available (bool): True if no conflicts
                 - suggested_slots (list): alternative slots when unavailable
-                - event (dict|None): the created event when available
+                - event (dict|None): a proposed event when available
                 - conflict_reason (str|None): description of conflict
         """
         tz_str = self.requested_slot.get("timezone", "UTC")

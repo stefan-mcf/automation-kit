@@ -56,6 +56,7 @@ coverage-*.xml
 *.log
 
 # Local planning and private client-draft docs
+.agent-handoffs/
 docs/plans/
 docs/project-roadmap.md
 docs/review-checkpoint.md

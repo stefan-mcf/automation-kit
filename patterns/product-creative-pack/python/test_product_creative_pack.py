@@ -1,4 +1,4 @@
-"""Tests for Pattern 7: Product Creative Pack — mock-first ComfyUI orchestration."""
+"""Tests for product prompts, mock jobs and review records."""
 
 from __future__ import annotations
 
@@ -68,9 +68,12 @@ class TestProductCreativePackPipeline:
         manifest = self.pipeline.build_comfyui_manifest(normalized, prompt_pack)
 
         assert manifest["mode"] == "mock"
+        assert manifest["client_boundary"] == "mock_only"
         assert manifest["execute_live"] is False
         assert manifest["requires_live_services"] is False
         assert manifest["workflow_template"] == "comfyui_workflow_api.json"
+        template = json.loads((HERE / manifest["workflow_template"]).read_text())
+        assert template["execution_allowed"] is False
         assert [job["aspect_ratio"] for job in manifest["jobs"]] == ["1:1", "4:5", "16:9"]
 
     def test_mock_assets_are_deterministic_and_not_image_files(self) -> None:

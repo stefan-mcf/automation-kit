@@ -1,5 +1,5 @@
 {
-  "_note": "Non-executed mock-mode ComfyUI API placeholder. Do not send this to a live server during Tranche 8.",
+  "_note": "Illustrative ComfyUI parameters and placeholder nodes. The pattern never submits this file.",
   "workflow_mode": "mock_placeholder",
   "execution_allowed": false,
   "requires_human_approval_before_live_use": true,

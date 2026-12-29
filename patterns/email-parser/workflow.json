@@ -1,83 +1,50 @@
 {
-  "name": "Email Parser + AI",
-  "description": "Ingest incoming emails, classify intent using keyword-based AI classifier, route to the appropriate queue (support/sales/billing/spam/human_review), and output the classification result.",
+  "name": "Email Routing",
+  "description": "Match keywords in message subjects and bodies. Assign a queue or flag the message for human review.",
   "nodes": [
     {
-      "name": "Email Trigger",
-      "type": "trigger",
+      "name": "Read Messages",
+      "type": "fixture",
       "position": [0, 0],
-      "parameters": {
-        "polling_interval": 60,
-        "protocol": "IMAP",
-        "max_emails_per_poll": 50
-      }
+      "parameters": {"path": "fixtures/input.json"}
     },
     {
-      "name": "AI Classify",
-      "type": "aiClassifier",
+      "name": "Score Keywords",
+      "type": "rules",
       "position": [250, 0],
       "parameters": {
-        "model": "deterministic-keyword",
-        "confidence_threshold": 0.6,
-        "intents": [
-          "support",
-          "sales",
-          "billing",
-          "spam",
-          "human_review"
-        ],
-        "fields_to_analyze": ["subject", "body"]
+        "fields": ["subject", "body"],
+        "match": "case_insensitive_substring",
+        "weight_per_keyword": 0.35,
+        "maximum_score": 1.0
       }
     },
     {
-      "name": "Route Switch",
+      "name": "Select Queue",
       "type": "switch",
       "position": [500, 0],
       "parameters": {
-        "field": "queue",
-        "routing_rules": {
-          "support": "Support Queue",
-          "sales": "Sales Queue",
-          "billing": "Billing Queue",
-          "spam": "Spam Folder",
-          "human_review": "Manual Review"
-        }
+        "spam_takes_priority": true,
+        "threshold": 0.6,
+        "tie_break_order": ["support", "sales", "billing"],
+        "fallback_queue": "human_review"
       }
     },
     {
       "name": "Output",
       "type": "output",
       "position": [750, 0],
-      "parameters": {
-        "format": "json",
-        "include_fields": ["id", "intent", "confidence", "queue", "summary"]
-      }
+      "parameters": {"fields": ["id", "intent", "confidence", "queue", "summary"]}
     }
   ],
   "connections": [
-    {
-      "source": "Email Trigger",
-      "target": "AI Classify",
-      "source_output": "main",
-      "target_input": "main"
-    },
-    {
-      "source": "AI Classify",
-      "target": "Route Switch",
-      "source_output": "main",
-      "target_input": "main"
-    },
-    {
-      "source": "Route Switch",
-      "target": "Output",
-      "source_output": "main",
-      "target_input": "main"
-    }
+    {"source": "Read Messages", "target": "Score Keywords"},
+    {"source": "Score Keywords", "target": "Select Queue"},
+    {"source": "Select Queue", "target": "Output"}
   ],
   "metadata": {
-    "author": "Automation Kit",
-    "version": "1.0.0",
+    "pattern": "email-parser",
     "category": "email",
-    "tags": ["email", "classification", "routing", "n8n", "ai"]
+    "tags": ["email", "classification", "routing"]
   }
 }

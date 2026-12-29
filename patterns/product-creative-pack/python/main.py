@@ -1,9 +1,9 @@
-"""Pattern 7: Product Creative Pack — mock-first ComfyUI review packet builder.
+"""Prepare prompts and mock ComfyUI job records for review.
 
 This pattern turns a synthetic ecommerce product brief into a deterministic
 prompt pack, ComfyUI job manifest, mock asset records, and human review packet.
 It never calls ComfyUI, creates image files, publishes assets, or delivers
-client work. Live visual generation is a separate human-gated tranche.
+client work.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ class ProductCreativePackPipeline:
     def build_comfyui_manifest(
         self, normalized: dict[str, Any], prompt_pack: list[dict[str, Any]]
     ) -> dict[str, Any]:
-        """Build a non-executing ComfyUI job manifest for approved live mode."""
+        """Describe the jobs without submitting them to ComfyUI."""
         jobs = []
         for prompt in prompt_pack:
             seed_basis = "|".join(
@@ -114,7 +114,7 @@ class ProductCreativePackPipeline:
             "execute_live": False,
             "requires_live_services": False,
             "workflow_template": "comfyui_workflow_api.json",
-            "client_boundary": "deferred_to_tranche_9_or_later",
+            "client_boundary": "mock_only",
             "jobs": jobs,
         }
 

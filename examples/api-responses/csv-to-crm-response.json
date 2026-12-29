@@ -49,10 +49,9 @@
   },
   "validation_summary": {
     "passed": true,
-    "fixture_name": "default",
-    "errors": [],
-    "input_received": true
+    "fixture_name": "default"
   },
+  "errors": [],
   "warnings": [],
   "fixture_safe": true,
   "live_services_used": false
